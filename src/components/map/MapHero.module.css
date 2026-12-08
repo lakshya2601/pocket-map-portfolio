@@ -1,0 +1,126 @@
+.hero {
+  position: relative;
+  width: 100%;
+}
+
+.stage {
+  position: relative;
+  height: min(86vh, 820px);
+  min-height: 520px;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+}
+
+.seen {
+  margin: 0 auto;
+  max-width: var(--max);
+  padding: 0 20px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.mark {
+  color: var(--text);
+  border-bottom: 1.5px dashed var(--coffee);
+}
+
+.hint {
+  color: var(--coffee);
+}
+
+.card {
+  position: absolute;
+  right: max(20px, calc(50% - 520px));
+  top: 40px;
+  width: min(300px, calc(100% - 40px));
+  background: #fffaf0;
+  border: 1.5px solid var(--espresso);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: 0 3px 0 var(--kraft-deep);
+  animation: cardIn 320ms var(--ease-spring);
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) rotate(-1.5deg);
+  }
+}
+
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cardTitle {
+  margin: 0;
+  font: 700 34px/1 var(--font-hand);
+  color: var(--espresso);
+}
+
+.close {
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px 0 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--chai);
+  border-radius: 8px;
+}
+
+.cardState {
+  margin: 2px 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.cardBlurb {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.stops {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.stops li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px dashed var(--line);
+}
+
+.when {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .stage {
+    height: 64vh;
+    min-height: 420px;
+  }
+  .card {
+    top: auto;
+    bottom: 56px;
+    right: 20px;
+  }
+}
