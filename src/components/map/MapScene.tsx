@@ -65,12 +65,12 @@ function Panel({ map, back }: { map: THREE.Texture; back?: THREE.Texture }) {
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
         <planeGeometry args={[PW * 1.006, SD]} />
-        <meshStandardMaterial map={map} roughness={0.95} />
+        <meshLambertMaterial map={map} />
       </mesh>
       {back && (
         <mesh rotation={[Math.PI / 2, 0, Math.PI]} castShadow>
           <planeGeometry args={[PW, SD]} />
-          <meshStandardMaterial map={back} roughness={0.95} />
+          <meshLambertMaterial map={back} />
         </mesh>
       )}
     </>
@@ -98,6 +98,8 @@ function Pin({
   const h = (PIN_SIZE * PIN_H) / PIN_W;
   const [px, py] = sheetPx(at);
   const geom = useMemo(() => new THREE.PlaneGeometry(PIN_SIZE, h).translate(0, h / 2, 0), [h]);
+  // The pin's shadow follows its card-and-stick shape, not its rectangle.
+  const depthMat = useMemo(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: texture, alphaTest: 0.5 }), [texture]);
 
   useFrame(() => {
     const g = hinge.current;
@@ -130,6 +132,7 @@ function Pin({
         <mesh
           geometry={geom}
           castShadow
+          customDepthMaterial={depthMat}
           onPointerOver={over}
           onPointerOut={out}
           onClick={(e) => {
@@ -137,7 +140,7 @@ function Pin({
             onSelect();
           }}
         >
-          <meshStandardMaterial map={texture} transparent alphaTest={0.5} side={THREE.DoubleSide} roughness={0.9} />
+          <meshLambertMaterial map={texture} transparent alphaTest={0.5} side={THREE.DoubleSide} />
         </mesh>
       </group>
     </group>
@@ -264,7 +267,7 @@ export default function MapScene({ active, onSelect, onOpened }: MapSceneProps) 
       shadows
       flat
       dpr={[1, 2]}
-      camera={{ fov: 32, near: 0.1, far: 60, position: C0.pos.toArray() }}
+      camera={{ fov: 30, near: 0.1, far: 60, position: C0.pos.toArray() }}
       gl={{ antialias: true, alpha: true }}
       onPointerDown={() => {
         // A tap during the intro skips straight to the open map.
@@ -283,7 +286,9 @@ export default function MapScene({ active, onSelect, onOpened }: MapSceneProps) 
         shadow-camera-right={4}
         shadow-camera-top={4}
         shadow-camera-bottom={-4}
-        shadow-bias={-0.0004}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.02}
+        shadow-radius={5}
       />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.003, 0]} receiveShadow>
         <planeGeometry args={[40, 40]} />

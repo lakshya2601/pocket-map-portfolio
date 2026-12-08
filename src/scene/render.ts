@@ -9,11 +9,17 @@ export const SCENE_H = 300;
  * A scene is three paper layers. In the pop-up they stand at different
  * depths: back (sky, far walls), mid (the place itself), front (people, props).
  */
+/** A layer is a fixed drawing, or a function of time (seconds) for moving parts. */
+export type Layer = Prim[] | ((t: number) => Prim[]);
+
 export interface Scene {
   id: string;
   palette: PaletteSpec;
-  layers: { back: Prim[]; mid: Prim[]; front: Prim[] };
+  layers: { back: Layer; mid: Layer; front: Layer };
 }
+
+export const isAnimated = (l: Layer) => typeof l === "function";
+const prims = (l: Layer, t: number) => (typeof l === "function" ? l(t) : l);
 
 export type LayerName = keyof Scene["layers"];
 
@@ -27,15 +33,23 @@ function canvasFor(scale: number) {
 }
 
 /** One layer on a transparent canvas, for the 3D pop-up. */
-export function renderLayer(scene: Scene, layer: LayerName, light: Light, scale = 2): HTMLCanvasElement {
-  const { c, ctx } = canvasFor(scale);
+export function renderLayer(scene: Scene, layer: LayerName, light: Light, scale = 2, t = 0, into?: HTMLCanvasElement): HTMLCanvasElement {
+  const { c, ctx } = into ? reuse(into, scale) : canvasFor(scale);
   const r = rng(seedOf(`${scene.id}:${layer}`));
-  paint(ctx, scene.layers[layer], { palette: paletteFor(scene.palette, light), rng: r });
+  paint(ctx, prims(scene.layers[layer], t), { palette: paletteFor(scene.palette, light), rng: r });
   return c;
 }
 
+function reuse(c: HTMLCanvasElement, scale: number) {
+  const ctx = c.getContext("2d")!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.scale(scale, scale);
+  return { c, ctx };
+}
+
 /** The whole scene flattened inside a torn-paper edge: thumbnails, stamps, the 2D fallback. */
-export function renderFlat(scene: Scene, light: Light, scale = 2): HTMLCanvasElement {
+export function renderFlat(scene: Scene, light: Light, scale = 2, t = 0): HTMLCanvasElement {
   const { c, ctx } = canvasFor(scale);
   const pal = paletteFor(scene.palette, light);
   const edge = tornPath(SCENE_W, SCENE_H, 6, rng(seedOf(scene.id + ":edge")));
@@ -52,7 +66,7 @@ export function renderFlat(scene: Scene, light: Light, scale = 2): HTMLCanvasEle
   ctx.fillStyle = pal.paper ?? "#efe4cc";
   ctx.fillRect(0, 0, SCENE_W, SCENE_H);
   for (const layer of ["back", "mid", "front"] as const) {
-    paint(ctx, scene.layers[layer], { palette: pal, rng: rng(seedOf(`${scene.id}:${layer}`)) });
+    paint(ctx, prims(scene.layers[layer], t), { palette: pal, rng: rng(seedOf(`${scene.id}:${layer}`)) });
   }
   grain(ctx, SCENE_W, SCENE_H, rng(seedOf(scene.id + ":grain")));
   ctx.restore();
