@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pocket map portfolio
 
-## Getting Started
+Lakshya Porwal's portfolio: a folded paper map of India that opens into the places he works, drinks coffee and travels. Each place pops up as a small paper diorama.
 
-First, run the development server:
+Inspired by the pop-up book idea on muhraufan.com, built from scratch with our own places, art and code.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Stack
+
+- Next.js (App Router) + TypeScript
+- React Three Fiber (Three.js) for the folding map and pop-up scenes
+- GSAP for motion
+- Fonts bundled from Fontsource: Plus Jakarta Sans, Caveat
+
+## Structure
+
+```text
+src/
+  app/            page, layout, global tokens (Kraft and coffee palette)
+  data/
+    india-outline.ts   Survey of India boundary, simplified (DataMeet)
+    places.ts          3 regions, 9 stops, privacy level per stop
+  lib/
+    geo.ts        projection: [lon, lat] -> flat map coordinates
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Build phases
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Setup, tokens, data, official outline (done)
+2. Map hero: fold, unfold, region pins
+3. Scene engine + home desk scene
+4. Home region: café, Dhar, Mandu
+5. Himalayas + Bengaluru scenes, motorcycle trail
+6. Lighting by Indian time, ambient life
+7. Bio, projects shelf, stack on the laptop
+8. Polish and launch
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Map data
 
-## Learn More
+The outline comes from [DataMeet's maps](https://github.com/datameet/maps) (`Country/india-soi.geojson`, Survey of India boundary), simplified with mapshaper. Private places (home, family home) are pinned at city or town level only.
 
-To learn more about Next.js, take a look at the following resources:
+## Run
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm install
+npm run dev
+```
