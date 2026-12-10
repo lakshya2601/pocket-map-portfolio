@@ -190,7 +190,11 @@ async function main() {
   scene.add(book.group);
   book.group.add(makeSpine(CH, 0.1 + 5 * 0.032 - 0.02));
 
-  const home = buildCafe(book, 1, lighting.current);
+  let focused = false;
+  const home = buildCafe(book, 1, lighting.current, (at) => {
+    focused = true;
+    rig.set(shot([at.x, at.y, at.z], -0.28, 0.34, [3.0, 1.2, 1.9]));
+  });
   const scenes = [home.scene];
 
   const mug = makeMug();
@@ -201,7 +205,8 @@ async function main() {
   const shots = {
     closed: shot([W / 2 + 0.6, 0, 0.4], -0.32, 0.92, [W * 1.9, H * 1.25]),
     // the scene stands 5 units tall; aim a little low so the caption sits under the book, not on it
-    open: shot([0, 1.25, 0.2], 0, 0.6, [W * 2.1, H * 1.0, 5.4]),
+    // close on the scene, not the whole book: the front edge of the pages may crop
+    open: shot([0, 1.7, -0.35], 0, 0.5, [W * 1.82, 4.6, 4.8]),
   };
   const rig = new CameraRig(camera, canvas, shots.closed);
 
@@ -221,6 +226,7 @@ async function main() {
     caption.classList.toggle('on', !!CAPTIONS[s]);
     if (CAPTIONS[s]) capText.innerHTML = CAPTIONS[s];
     if (s !== 1) card.classList.remove('on');
+    focused = false;
     rig.set(s === 0 ? shots.closed : shots.open);
     stage.invalidate();
   };
@@ -233,6 +239,7 @@ async function main() {
   $('cardx').onclick = () => card.classList.remove('on');
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && card.classList.contains('on')) { card.classList.remove('on'); return; }
+    if (e.key === 'Escape' && focused) { focused = false; rig.set(shots.open); return; }
     if (e.key === 'ArrowRight') go(book.spread + 1);
     else if (e.key === 'ArrowLeft') go(book.spread - 1);
     else if (e.key === 'Escape') go(0);
@@ -258,25 +265,39 @@ async function main() {
 
   // ---------- pointer: open the book, turn pages, touch the pop-ups ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  // a hit only counts where something is really there: not on a hidden card, not on the clear part of a cut-out
+  const shown = (o: THREE.Object3D | null) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+  const opaque = (h: THREE.Intersection) => {
+    const m = (h.object as THREE.Mesh).material;
+    const mat = (Array.isArray(m) ? m[h.face?.materialIndex ?? 0] : m) as THREE.MeshStandardMaterial;
+    const img = mat?.map?.image as HTMLCanvasElement | undefined;
+    if (!mat?.alphaTest || !img || !h.uv || !(img instanceof HTMLCanvasElement)) return true;
+    const x = Math.min(img.width - 1, Math.floor(h.uv.x * img.width)), y = Math.min(img.height - 1, Math.floor((1 - h.uv.y) * img.height));
+    return img.getContext('2d')!.getImageData(x, y, 1, 1).data[3] > 128;
+  };
   const pick = (e: PointerEvent) => {
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    return ray.intersectObject(book.group, true).find((h) => h.object.visible);
+    return ray.intersectObject(book.group, true).find((h) => shown(h.object) && opaque(h));
   };
   const layerOf = (o: THREE.Object3D | null) => { while (o) { if (o.userData.layer) return o.userData.layer; o = o.parent; } return null; };
   canvas.addEventListener('pointerup', (e) => {
     if (!rig.wasClick) return;
     const h = pick(e);
-    if (!h) return;
+    if (!h) { if (focused) { focused = false; rig.set(shots.open); } return; }
     const layer = layerOf(h.object);
+    if (focused && !layer?.onClick) { focused = false; rig.set(shots.open); return; }
     if (layer && book.spread > 0) {
       const sc = scenes.find((x) => x.layers.includes(layer));
       sc?.poke(layer);
       if (layer.onClick) { layer.onClick(); stage.invalidate(); return; }
       return;
     }
-    if (book.spread === 0) go(1);
-    else go(book.spread + (book.side(h.point) > 0 ? 1 : -1));
+    if (focused) { focused = false; rig.set(shots.open); return; }
+    if (book.spread === 0) { go(1); return; }
+    // on a spread with a scene, the pages are the stage: clicks are for the scene, not for turning
+    if (scenes.some((x) => x.spread === book.spread)) return;
+    go(book.spread + (book.side(h.point) > 0 ? 1 : -1));
   });
   let over: unknown = null;
   canvas.addEventListener('pointermove', (e) => {

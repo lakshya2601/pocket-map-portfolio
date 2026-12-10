@@ -22,7 +22,8 @@ export const LIGHTS: Record<LightName, LightPreset> = {
 
 export function lightNow(): LightName {
   const h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date());
-  return h >= 5 && h < 10 ? 'morning' : h < 16 ? 'day' : h < 19 ? 'golden' : 'night';
+  if (h < 5 || h >= 19) return 'night';
+  return h < 10 ? 'morning' : h < 16 ? 'day' : 'golden';
 }
 
 export class Lighting {

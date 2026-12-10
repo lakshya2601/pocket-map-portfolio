@@ -37,6 +37,18 @@ export const groundFace = (side: 'L' | 'R', w: number, h: number): FaceSpec => (
       if (r() < 0.75) flower(c, x, z, 0.06 + r() * 0.03, r() * 6);
       else { c.fillStyle = C.leaf; c.beginPath(); c.ellipse(x, z, 0.05, 0.12, r() * 3, 0, 7); c.fill(); }
     }
+    // a drain grate, old stains, little weeds in the joints
+    c.fillStyle = '#6d665a'; c.fillRect(4.3, -0.35, 0.7, 0.28);
+    c.fillStyle = '#3f3a33'; for (let x = 4.34; x < 4.98; x += 0.07) c.fillRect(x, -0.32, 0.035, 0.22);
+    for (const [sx, sz, sr] of [[1.2, 0.8, 0.5], [-3.6, 1.6, 0.45], [3.8, 2.4, 0.35], [-1.2, 2.8, 0.4]] as const) {
+      const sg = c.createRadialGradient(sx, sz, 0, sx, sz, sr); sg.addColorStop(0, 'rgba(120,100,70,.16)'); sg.addColorStop(1, 'rgba(120,100,70,0)');
+      c.fillStyle = sg; c.beginPath(); c.ellipse(sx, sz, sr * 1.3, sr, 0.3, 0, 7); c.fill();
+    }
+    c.strokeStyle = '#6f8a45'; c.lineWidth = 0.012; c.lineCap = 'round';
+    for (let i = 0; i < 40; i++) {
+      const wx = Math.round((-5 + r() * 10) / t) * t + 0.01, wz = -1.9 + r() * 0.5 + (r() < 0.5 ? 0 : 3.2 * r());
+      for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(wx, wz); c.lineTo(wx + (r() - 0.5) * 0.08, wz - 0.03 - r() * 0.05); c.stroke(); }
+    }
     // coir doormat at the foot of the steps
     c.fillStyle = '#7a5a3a'; c.fillRect(2.05, -0.65, 1.1, 0.42);
     c.strokeStyle = 'rgba(40,25,10,.5)'; c.lineWidth = 0.01;
@@ -71,22 +83,22 @@ function pot(c: Ctx, px: number, x: number, base: number, w: number, h: number, 
 function plant(c: Ctx, px: number, kind: PlantKind, x: number, base: number, s: number, seed: number) {
   const r = rng(seed), top = base - 0.3 * s;
   if (kind === 'croton') {
-    for (let i = 0; i < 11; i++) {
-      const a = -Math.PI / 2 + (r() - 0.5) * 2.2, l = (0.35 + r() * 0.25) * s;
+    for (let i = 0; i < 19; i++) {
+      const a = -Math.PI / 2 + (r() - 0.5) * 2.4, l = (0.35 + r() * 0.25) * s;
       const col = ['#b8452a', '#d9a53a', '#5f7d3a', '#8a3a28', '#c9762e'][Math.floor(r() * 5)];
       cut(c, px, () => c.ellipse(x + Math.cos(a) * l * 0.5, top + Math.sin(a) * l * 0.5, l * 0.5, 0.07 * s, a, 0, 7), col, 0.7);
     }
   } else if (kind === 'spider') {
     c.lineCap = 'round';
-    for (let i = 0; i < 16; i++) {
-      const a = (r() - 0.5) * 2.6, l = (0.3 + r() * 0.3) * s;
+    for (let i = 0; i < 26; i++) {
+      const a = (r() - 0.5) * 2.8, l = (0.3 + r() * 0.3) * s;
       c.strokeStyle = r() < 0.5 ? '#6f8f4a' : '#a9c07a'; c.lineWidth = 0.035 * s;
       c.beginPath(); c.moveTo(x, top + 0.05); c.quadraticCurveTo(x + Math.sin(a) * l * 0.7, top - l * 0.7, x + Math.sin(a) * l * 1.2, top - l * 0.2 + Math.abs(a) * 0.15 * s); c.stroke();
     }
   } else if (kind === 'palm') {
     c.strokeStyle = '#5a6b35'; c.lineWidth = 0.02 * s;
-    for (let i = 0; i < 6; i++) {
-      const a = -Math.PI / 2 + (i - 2.5) * 0.42, l = 0.75 * s;
+    for (let i = 0; i < 8; i++) {
+      const a = -Math.PI / 2 + (i - 3.5) * 0.36, l = 0.75 * s;
       const ex = x + Math.cos(a) * l, ey = top + Math.sin(a) * l;
       c.beginPath(); c.moveTo(x, top); c.quadraticCurveTo(x + Math.cos(a) * l * 0.5, top + Math.sin(a) * l * 0.8, ex, ey); c.stroke();
       for (let t = 0.2; t < 1; t += 0.09) {
@@ -95,15 +107,139 @@ function plant(c: Ctx, px: number, kind: PlantKind, x: number, base: number, s: 
       }
     }
   } else if (kind === 'money') {
-    for (let i = 0; i < 14; i++) {
-      const lx = x + (r() - 0.5) * 0.5 * s, ly = top - r() * 0.35 * s + (r() < 0.4 ? 0.35 * s : 0);
+    for (let i = 0; i < 26; i++) {
+      const lx = x + (r() - 0.5) * 0.55 * s, ly = top - r() * 0.35 * s + (r() < 0.4 ? 0.35 * s : 0);
       cut(c, px, () => { c.ellipse(lx, ly, 0.06 * s, 0.075 * s, r() * 3, 0, 7); }, r() < 0.5 ? '#6f8f3a' : '#9bb35a', 0.5);
     }
   } else {
-    for (let i = 0; i < 7; i++) {
-      const lx = x + (i - 3) * 0.045 * s, lh = (0.45 + r() * 0.3) * s;
+    for (let i = 0; i < 10; i++) {
+      const lx = x + (i - 4.5) * 0.04 * s, lh = (0.45 + r() * 0.3) * s;
       cut(c, px, () => { c.moveTo(lx - 0.03 * s, top + 0.02); c.quadraticCurveTo(lx - 0.04 * s, top - lh * 0.6, lx + (r() - 0.5) * 0.05, top - lh); c.quadraticCurveTo(lx + 0.04 * s, top - lh * 0.5, lx + 0.03 * s, top + 0.02); }, i % 2 ? '#47663a' : '#7b9a4a', 0.6);
     }
+  }
+}
+
+// ---------- weather: what years of monsoon do to a white wall ----------
+function weather(c: Ctx, w: number, h: number, seed: number, under: [number, number, number][]) {
+  const r = rng(seed);
+  c.save();
+  // streaks running down from ledges (x, y of the ledge, width)
+  for (const [x0, y0, ww] of under) {
+    for (let i = 0; i < 7; i++) {
+      const x = x0 + r() * ww, len = 0.3 + r() * 0.9, g = c.createLinearGradient(0, y0, 0, y0 + len);
+      g.addColorStop(0, 'rgba(130,120,100,.1)'); g.addColorStop(1, 'rgba(130,120,100,0)');
+      c.fillStyle = g; c.fillRect(x, y0, 0.015 + r() * 0.025, len);
+    }
+  }
+  // grime rising from the ground, darker at the foot
+  const gg = c.createLinearGradient(0, h - 0.6, 0, h); gg.addColorStop(0, 'rgba(110,95,70,0)'); gg.addColorStop(1, 'rgba(110,95,70,.28)');
+  c.fillStyle = gg; c.fillRect(0, h - 0.6, w, 0.6);
+  // hairline cracks and a patch of newer plaster
+  c.strokeStyle = 'rgba(120,110,95,.45)'; c.lineWidth = 0.007;
+  for (let i = 0; i < 5; i++) {
+    let x = r() * w, y = 0.3 + r() * (h - 0.8);
+    c.beginPath(); c.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 0.12; y += 0.05 + r() * 0.06; c.lineTo(x, y); }
+    c.stroke();
+  }
+  c.fillStyle = 'rgba(255,255,252,.5)'; c.beginPath(); rr(c, r() * (w - 0.6), 1 + r() * (h - 2), 0.5, 0.3, 0.08); c.fill();
+  c.restore();
+}
+
+// ---------- relief: things that stand off the walls on their own cards ----------
+
+function paintRoofEdge(c: Ctx, px: number) {
+  // 5.5 x 4.62: the sloped roof edge: a dark wooden fascia and a row of clay tiles above it
+  for (let x = 0; x < 5.5; x += 0.22) cut(c, px, () => { c.ellipse(x + 0.11, 0.1, 0.12, 0.09, 0, Math.PI, 0); c.lineTo(x + 0.23, 0.16); c.lineTo(x - 0.01, 0.16); }, '#a8553a', 0.8);
+  cut(c, px, () => c.rect(0, 0.14, 5.5, 0.18), WOOD, 1.6);
+  grain(c, 0, 0.14, 5.5, 0.18, WOOD_DARK, 141);
+  cut(c, px, () => c.rect(0, 0.32, 5.5, 0.04), WOOD_DARK, 1);
+}
+
+function paintFittings(c: Ctx, px: number) {
+  // 5.2 x 4.4, on the cafe wall's face: drainpipe, meter box and its cables, a camera, the name plate
+  const H = 4.4;
+  // drainpipe down the right edge, with brackets and a shoe
+  cut(c, px, () => c.rect(5.0, 0.35, 0.1, H - 0.5), '#e9e6df', 1.3);
+  c.fillStyle = 'rgba(120,115,105,.35)'; c.fillRect(5.07, 0.35, 0.03, H - 0.5);
+  for (let y = 0.8; y < H - 0.3; y += 0.9) cut(c, px, () => c.rect(4.98, y, 0.14, 0.05), '#cfcac0', 0.6);
+  cut(c, px, () => poly(c, [[5.0, H - 0.15], [5.1, H - 0.15], [5.2, H - 0.04], [5.0, H - 0.04]]), '#e9e6df', 0.8);
+  // electric meter box, low on the left, its cables climbing to the roof
+  cut(c, px, () => rr(c, 0.18, H - 1.95, 0.46, 0.55, 0.03), '#d8d4cb', 1.4);
+  c.fillStyle = '#20242a'; c.fillRect(0.27, H - 1.86, 0.28, 0.16);
+  c.fillStyle = '#b8452a'; c.fillRect(0.5, H - 1.6, 0.04, 0.04);
+  c.strokeStyle = '#2a2724'; c.lineWidth = 0.018; c.lineCap = 'round';
+  for (const [x, sway] of [[0.3, 0.05], [0.4, -0.04], [0.52, 0.08]] as const) {
+    c.beginPath(); c.moveTo(x, H - 1.95); c.bezierCurveTo(x + sway, H - 2.6, x - sway, H - 3.6, x + 0.04, 0.32); c.stroke();
+  }
+  // a small camera, as in the photos
+  cut(c, px, () => rr(c, 4.62, 0.5, 0.2, 0.1, 0.03), '#f7f7f5', 1);
+  c.fillStyle = '#2a2724'; c.beginPath(); c.arc(4.62, 0.55, 0.03, 0, 7); c.fill();
+  // the name, in plain letters on a small wooden plate above the window
+  cut(c, px, () => rr(c, 3.72, H - 3.62, 1.36, 0.32, 0.03), WOOD, 1.8);
+  grain(c, 3.72, H - 3.62, 1.36, 0.32, WOOD_DARK, 142);
+  text(c, 'neighbourhood', 4.4, H - 3.4, 0.15, '#f3e6cc', 'Fraunces', 500, 'center');
+}
+
+function paintAC(c: Ctx, px: number) {
+  // 1.0 x 4.0: an AC outdoor unit on a bracket, high on the wall (3.2..3.7 above the ground)
+  const top = 0.3;
+  cut(c, px, () => { c.rect(0.08, top + 0.5, 0.84, 0.04); poly(c, [[0.1, top + 0.54], [0.16, top + 0.54], [0.16, top + 0.85]]); poly(c, [[0.84, top + 0.54], [0.9, top + 0.54], [0.84, top + 0.85]]); }, '#3a3633', 0.8);
+  cut(c, px, () => rr(c, 0.1, top, 0.8, 0.5, 0.04), '#e8e6e1', 1.6);
+  c.fillStyle = '#c9c6bf'; c.beginPath(); c.arc(0.38, top + 0.25, 0.18, 0, 7); c.fill();
+  c.strokeStyle = '#9a968e'; c.lineWidth = 0.008;
+  for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(0.38, top + 0.25, 0.03 + i * 0.02, 0, 7); c.stroke(); }
+  for (let y = top + 0.08; y < top + 0.44; y += 0.05) { c.fillStyle = '#d2cfc8'; c.fillRect(0.66, y, 0.18, 0.02); }
+  c.strokeStyle = '#2a2724'; c.lineWidth = 0.016; c.beginPath(); c.moveTo(0.86, top + 0.4); c.bezierCurveTo(1.0, top + 0.7, 0.9, top + 1.2, 0.95, top + 1.6); c.stroke();
+}
+
+function paintSillBox(c: Ctx, px: number) {
+  // 1.5 x 1.35: a long planter on the window sill (1.0..1.1 above the ground), marigolds and trailing leaves
+  const by = 0.25;
+  const r = rng(181);
+  for (let i = 0; i < 22; i++) {
+    const x = 0.15 + r() * 1.2, y = by - 0.02 - r() * 0.18;
+    cut(c, px, () => c.ellipse(x, y, 0.05, 0.035, r() * 3, 0, 7), r() < 0.5 ? C.leaf : '#6f8f45', 0.5);
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = 0.2 + r() * 1.1, y = by - 0.12 - r() * 0.1;
+    cut(c, px, () => c.arc(x, y, 0.045, 0, 7), r() < 0.6 ? '#e8962a' : '#f2c14b', 0.6);
+    c.fillStyle = 'rgba(160,80,10,.5)'; c.beginPath(); c.arc(x, y, 0.015, 0, 7); c.fill();
+  }
+  cut(c, px, () => c.rect(0.1, by, 1.3, 0.14), C.terracotta, 1.4);
+  shade(c, () => c.rect(0.1, by, 1.3, 0.14), 0.1, by, 1.3, 0.14, 'rgba(60,20,8,.6)', 'down', 300, 182);
+  for (let i = 0; i < 6; i++) {
+    const x = 0.2 + i * 0.22;
+    c.strokeStyle = C.leafDark; c.lineWidth = 0.008; c.beginPath(); c.moveTo(x, by + 0.12); c.quadraticCurveTo(x + 0.05, by + 0.3, x - 0.02, by + 0.35 + (i % 3) * 0.08); c.stroke();
+    cut(c, px, () => c.ellipse(x - 0.02, by + 0.38 + (i % 3) * 0.08, 0.03, 0.04, 0, 0, 7), C.leaf, 0.4);
+  }
+}
+
+function paintCreeper(c: Ctx, px: number, night: boolean) {
+  // 5.3 x 3.9, just in front of the courtyard wall: greenery tumbling over the top, and the fairy lights
+  const w = 5.3, r = rng(191);
+  for (let i = 0; i < 120; i++) {
+    const x = r() * w, y = 0.1 + r() * 0.4 + (r() < 0.25 ? r() * 0.9 : 0);
+    cut(c, px, () => c.ellipse(x, y, 0.07 + r() * 0.07, 0.045 + r() * 0.04, r() * 3, 0, 7), r() < 0.5 ? C.leaf : '#6f8f45', 0.6);
+  }
+  // a few long strands hanging down the wall
+  c.lineCap = 'round';
+  for (const sx of [0.6, 1.9, 3.3, 4.6]) {
+    const len = 0.8 + r() * 0.8;
+    c.strokeStyle = C.leafDark; c.lineWidth = 0.01;
+    c.beginPath(); c.moveTo(sx, 0.4); c.quadraticCurveTo(sx + 0.1, 0.4 + len / 2, sx - 0.05, 0.4 + len); c.stroke();
+    for (let t = 0.1; t < 1; t += 0.12) cut(c, px, () => c.ellipse(sx + Math.sin(t * 5) * 0.05, 0.4 + len * t, 0.035, 0.05, r(), 0, 7), C.leaf, 0.4);
+  }
+  // fairy lights in swags
+  c.strokeStyle = 'rgba(40,30,20,.75)'; c.lineWidth = 0.008;
+  const bulbs: [number, number][] = [];
+  for (let x0 = 0.1; x0 < w - 0.3; x0 += 1.0) {
+    c.beginPath(); c.moveTo(x0, 0.35); c.quadraticCurveTo(x0 + 0.5, 0.68, x0 + 1.0, 0.35); c.stroke();
+    for (let t = 0.1; t < 1; t += 0.2) bulbs.push([x0 + t, 0.35 + Math.sin(t * Math.PI) * 0.16]);
+  }
+  for (const [bx, by] of bulbs) {
+    if (night) glowPool(c, bx, by + 0.02, 0.11, 0.11, '#ffd27a', 1.6);
+    c.fillStyle = night ? '#fff1c4' : '#e8dcc0'; c.beginPath(); c.ellipse(bx, by + 0.025, 0.02, 0.028, 0, 0, 7); c.fill();
   }
 }
 
@@ -140,7 +276,7 @@ function paintSky(c: Ctx, px: number, light: LightName) {
   }
 }
 
-function paintCourtWall(c: Ctx, px: number, night: boolean) {
+function paintCourtWall(c: Ctx, px: number) {
   // 5.2 x 3.7; the white boundary wall with a coping on top and greenery spilling over
   const w = 5.2, h = 3.7;
   cut(c, px, () => c.rect(0, 0.18, w, h - 0.18), PLASTER, 1.4);
@@ -149,23 +285,10 @@ function paintCourtWall(c: Ctx, px: number, night: boolean) {
   const r = rng(72);
   for (let i = 0; i < 60; i++) { const x = r() * w, y = 0.3 + r() * (h - 0.4); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 0.2 + r() * 0.3, y + (r() - 0.5) * 0.04); c.stroke(); }
   cut(c, px, () => c.rect(-0.04, 0.12, w + 0.08, 0.12), '#e4ddcf', 1);
-  // greenery tumbling over the top
-  for (let i = 0; i < 50; i++) {
-    const x = r() * w, y = 0.08 + r() * 0.35 + (r() < 0.2 ? r() * 0.5 : 0);
-    cut(c, px, () => c.ellipse(x, y, 0.08 + r() * 0.08, 0.05 + r() * 0.05, r() * 3, 0, 7), r() < 0.5 ? C.leaf : '#6f8f45', 0.6);
-  }
-  // fairy lights strung in swags along the wall top
-  c.strokeStyle = 'rgba(40,30,20,.7)'; c.lineWidth = 0.008;
-  const bulbs: [number, number][] = [];
-  for (let x0 = 0.1; x0 < w - 0.2; x0 += 1.0) {
-    c.beginPath(); c.moveTo(x0, 0.32);
-    c.quadraticCurveTo(x0 + 0.5, 0.62, x0 + 1.0, 0.32); c.stroke();
-    for (let t = 0.1; t < 1; t += 0.2) bulbs.push([x0 + t, 0.32 + Math.sin(t * Math.PI) * 0.15]);
-  }
-  for (const [bx, by] of bulbs) {
-    if (night) glowPool(c, bx, by + 0.02, 0.09, 0.09, '#ffd27a', 1.5);
-    c.fillStyle = night ? '#fff1c4' : '#e8dcc0'; c.beginPath(); c.ellipse(bx, by + 0.025, 0.018, 0.026, 0, 0, 7); c.fill();
-  }
+  weather(c, w, h, 74, []);
+  // moss where the wall meets the ground
+  c.save(); const mg = c.createLinearGradient(0, h - 0.35, 0, h); mg.addColorStop(0, 'rgba(90,110,60,0)'); mg.addColorStop(1, 'rgba(90,110,60,.35)');
+  c.fillStyle = mg; c.fillRect(0, h - 0.35, w, 0.35); c.restore();
   // a floating shelf with a small pot
   cut(c, px, () => c.rect(4.0, 2.0, 0.75, 0.05), '#d8d2c6', 1.2);
   pot(c, px, 4.35, 2.0, 0.16, 0.14);
@@ -248,20 +371,11 @@ function paintCafeWall(): FaceSpec {
     draw(c, W, H) {
       c.save(); c.scale(W / 5.2, H / 4.4);
       dots(c, 0, 0, 5.2, 4.4, 'rgba(150,140,120,.55)', 'down', 9000, 91, 0.013);
-      // the sloped roof edge, dark wood fascia over the door
-      c.fillStyle = WOOD; c.fillRect(0, 0, 5.2, 0.16);
-      c.fillStyle = WOOD_DARK; c.fillRect(0, 0.16, 5.2, 0.04);
+      weather(c, 5.2, 4.4, 93, [[3.75, 1.55, 1.3], [1.35, 0.25, 1.8]]);
       // door surround: a deeper reveal, so the frame sits back in the wall
       c.fillStyle = 'rgba(150,135,110,.35)';
       c.fillRect(1.35, 4.4 - 3.62, 1.8, 0.08); c.fillRect(1.35, 4.4 - 3.62, 0.08, 3.06); c.fillRect(3.07, 4.4 - 3.62, 0.08, 3.06);
       c.fillRect(3.75, 4.4 - 2.88, 1.3, 0.07);
-      // the name, in plain letters on a small wooden plate above the window
-      c.save(); c.shadowColor = 'rgba(40,20,8,.35)'; c.shadowBlur = 6; c.shadowOffsetY = 2;
-      c.fillStyle = WOOD; c.fillRect(3.72, 4.4 - 3.62, 1.36, 0.32); c.restore();
-      text(c, 'neighbourhood', 4.4, 4.4 - 3.4, 0.15, '#f3e6cc', 'Fraunces', 500, 'center');
-      // a small security camera, like in the photos, top right
-      c.fillStyle = '#f7f7f5'; c.fillRect(4.9, 0.32, 0.16, 0.08);
-      c.fillStyle = '#2a2724'; c.beginPath(); c.arc(4.9, 0.36, 0.025, 0, 7); c.fill();
       // plinth
       c.fillStyle = '#d8d0c0'; c.fillRect(0, 4.22, 5.2, 0.18);
       c.restore();
@@ -476,6 +590,59 @@ function paintPotsLeftFront(c: Ctx, px: number) {
   pot(c, px, 0.95, 1.18, 0.28, 0.24, '#a64e36'); plant(c, px, 'snake', 0.95, 0.94, 0.85, 172);
 }
 
+// ---------- small life ----------
+
+function paintCloud(c: Ctx, px: number, light: LightName) {
+  // 1.4 x 0.55
+  const col = light === 'night' ? '#3a3d66' : light === 'golden' ? '#f6d7b0' : '#fbf6ec';
+  cut(c, px, () => { c.ellipse(0.7, 0.38, 0.6, 0.14, 0, 0, 7); c.ellipse(0.48, 0.28, 0.28, 0.17, 0, 0, 7); c.ellipse(0.86, 0.26, 0.24, 0.15, 0, 0, 7); }, col, 1.6);
+}
+
+function paintWalker(c: Ctx, px: number, f: number) {
+  // 0.8 x 2.1, someone walking past with a takeaway cup, facing left; f is the step, 0..3
+  const sw = [0.14, 0.05, -0.14, -0.05][f], lift = [0, 0.03, 0, 0.03][f];
+  const hip = 1.05 - lift;
+  // legs
+  c.strokeStyle = '#3d3a36'; c.lineWidth = 0.09; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(0.4, hip); c.lineTo(0.4 - sw, 2.0); c.stroke();
+  c.strokeStyle = '#4a4742'; c.beginPath(); c.moveTo(0.4, hip); c.lineTo(0.4 + sw, 2.0); c.stroke();
+  cut(c, px, () => { rr(c, 0.4 - sw - 0.1, 1.97, 0.15, 0.06, 0.03); rr(c, 0.4 + sw - 0.1, 1.97, 0.15, 0.06, 0.03); }, '#2a2724', 0.6);
+  // a long kurta in mustard, the hem moving with the step
+  cut(c, px, () => { c.moveTo(0.26, hip - 0.62); c.lineTo(0.54, hip - 0.62); c.lineTo(0.6 + sw * 0.2, hip + 0.38); c.lineTo(0.2 + sw * 0.2, hip + 0.38); }, '#d29a35', 1.2);
+  shade(c, () => { c.moveTo(0.26, hip - 0.62); c.lineTo(0.54, hip - 0.62); c.lineTo(0.6, hip + 0.38); c.lineTo(0.2, hip + 0.38); }, 0.2, hip - 0.62, 0.4, 1.0, 'rgba(110,60,10,.6)', 'right', 400, 201);
+  // arm with the cup, held forward
+  c.strokeStyle = '#b07a52'; c.lineWidth = 0.06;
+  c.beginPath(); c.moveTo(0.36, hip - 0.52); c.lineTo(0.26, hip - 0.22); c.lineTo(0.16, hip - 0.3); c.stroke();
+  cut(c, px, () => poly(c, [[0.08, hip - 0.42], [0.2, hip - 0.42], [0.18, hip - 0.26], [0.1, hip - 0.26]]), '#efe9dd', 0.6);
+  c.fillStyle = '#5f8f8a'; c.fillRect(0.09, hip - 0.37, 0.1, 0.04);
+  // head: hair in a bun, no face
+  cut(c, px, () => c.rect(0.36, hip - 0.72, 0.08, 0.1), '#b07a52', 0.4);
+  cut(c, px, () => c.ellipse(0.38, hip - 0.82, 0.1, 0.12, 0, 0, 7), '#b07a52', 0.9);
+  cut(c, px, () => { c.ellipse(0.43, hip - 0.86, 0.09, 0.1, 0, 0, 7); c.ellipse(0.52, hip - 0.86, 0.06, 0.06, 0, 0, 7); }, '#1d1612', 0.8);
+}
+
+function paintCat(c: Ctx, px: number, flick: number) {
+  // 0.7 x 0.6, a ginger cat sitting by the steps, tail curling
+  cut(c, px, () => { c.ellipse(0.36, 0.42, 0.15, 0.17, 0, 0, 7); }, '#d8873a', 1);
+  cut(c, px, () => c.ellipse(0.42, 0.2, 0.09, 0.08, 0, 0, 7), '#d8873a', 0.8);
+  cut(c, px, () => { poly(c, [[0.36, 0.17], [0.38, 0.06], [0.43, 0.14]]); poly(c, [[0.44, 0.13], [0.5, 0.06], [0.5, 0.16]]); }, '#d8873a', 0.4);
+  c.strokeStyle = 'rgba(140,70,20,.7)'; c.lineWidth = 0.014;
+  for (const y of [0.33, 0.39, 0.45]) { c.beginPath(); c.moveTo(0.24, y); c.quadraticCurveTo(0.3, y - 0.03, 0.36, y); c.stroke(); }
+  c.strokeStyle = '#d8873a'; c.lineWidth = 0.04; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(0.22, 0.55); c.quadraticCurveTo(0.05, 0.55, 0.08 + flick * 0.05, 0.36 - flick * 0.05); c.stroke();
+  c.fillStyle = '#efe6d6'; c.beginPath(); c.ellipse(0.45, 0.47, 0.05, 0.09, 0, 0, 7); c.fill();
+}
+
+function paintPigeon(c: Ctx, px: number) {
+  // 0.4 x 0.3 at the very top of a tall card; grey, a green-violet neck
+  cut(c, px, () => c.ellipse(0.2, 0.2, 0.14, 0.07, 0, 0, 7), '#8d939c', 0.8);
+  cut(c, px, () => c.ellipse(0.31, 0.13, 0.05, 0.05, 0, 0, 7), '#7c838d', 0.5);
+  c.fillStyle = '#5f7a6e'; c.fillRect(0.27, 0.15, 0.05, 0.04);
+  c.fillStyle = '#2a2724'; c.beginPath(); c.moveTo(0.36, 0.13); c.lineTo(0.4, 0.14); c.lineTo(0.36, 0.15); c.fill();
+  c.strokeStyle = '#c4654a'; c.lineWidth = 0.012; c.beginPath(); c.moveTo(0.2, 0.26); c.lineTo(0.2, 0.3); c.moveTo(0.24, 0.26); c.lineTo(0.24, 0.3); c.stroke();
+  cut(c, px, () => poly(c, [[0.06, 0.2], [0.0, 0.24], [0.1, 0.23]]), '#6f757e', 0.3);
+}
+
 // ---------- assemble ----------
 
 export interface CafeScene {
@@ -484,7 +651,7 @@ export interface CafeScene {
   tick(dt: number, typing: boolean): boolean;
 }
 
-export function buildCafe(book: Book, spread: number, light: LightName): CafeScene {
+export function buildCafe(book: Book, spread: number, light: LightName, onFocus?: (at: THREE.Vector3) => void): CafeScene {
   const s = new SpreadScene(book, spread);
   let cur = light, screen: 'code' | 'stack' | 'hello' = 'code', lampsOn = light === 'night', typing = 0, tAcc = 0;
   const night = () => cur === 'night';
@@ -492,8 +659,11 @@ export function buildCafe(book: Book, spread: number, light: LightName): CafeSce
   const sky = makeSheet({ w: 11, h: 6, draw: (c, px) => paintSky(c, px, cur), back: '#c9b48f', res: 90 });
   s.add({ obj: sky.group, x: 0, z: -2.7, depth: 1, side: 'M', wiggle: false });
 
-  const court = makeSheet({ w: 5.2, h: 3.7, draw: (c, px) => paintCourtWall(c, px, night()), back: '#d9d2c4', res: 130, glow: true });
+  const court = makeSheet({ w: 5.2, h: 3.7, draw: (c, px) => paintCourtWall(c, px), back: '#d9d2c4', res: 130 });
   s.add({ obj: court.group, x: -2.95, z: -1.85, depth: 0.95, side: 'L', wiggle: false });
+
+  const creeper = makeSheet({ w: 5.3, h: 3.9, draw: (c, px) => paintCreeper(c, px, night()), back: '#3f5f33', res: 130, glow: true });
+  s.add({ obj: creeper.group, x: -2.95, z: -1.72, depth: 0.93, side: 'L', wiggle: false });
 
   const tree = makeSheet({ w: 2.6, h: 4.8, draw: (c, px) => paintTree(c, px), back: '#3f5f33', res: 120 });
   s.add({ obj: tree.group, x: -4.25, z: -1.45, depth: 0.88, side: 'L' });
@@ -526,6 +696,15 @@ export function buildCafe(book: Book, spread: number, light: LightName): CafeSce
   const win = makeSheet({ w: 1.3, h: 2.95, draw: (c, px) => paintWindow(c, px), back: WOOD, res: 170 });
   s.add({ obj: win.group, x: 4.52, z: -1.43, depth: 0.84, side: 'R', wiggle: false });
 
+  const roof = makeSheet({ w: 5.5, h: 4.62, draw: paintRoofEdge, back: WOOD, res: 120 });
+  s.add({ obj: roof.group, x: 2.9, z: -1.26, depth: 0.83, side: 'R', wiggle: false });
+  const fittings = makeSheet({ w: 5.2, h: 4.4, draw: paintFittings, back: '#d9d2c4', res: 140 });
+  s.add({ obj: fittings.group, x: 2.9, z: -1.34, depth: 0.84, side: 'R', wiggle: false });
+  const ac = makeSheet({ w: 1.0, h: 4.0, draw: paintAC, back: '#cfcac0', res: 150 });
+  s.add({ obj: ac.group, x: 0.95, z: -1.18, depth: 0.82, side: 'R' });
+  const sill = makeSheet({ w: 1.5, h: 1.35, draw: paintSillBox, back: '#4f6b3a', res: 180 });
+  s.add({ obj: sill.group, x: 4.52, z: -1.27, depth: 0.8, side: 'R' });
+
   const lanterns = [1.52, 3.68].map((x) => {
     const l = makeSheet({ w: 0.45, h: 2.95, draw: (c, px) => paintLantern(c, px, lampsOn), back: '#1e1c1b', glow: true });
     const layer = s.add({ obj: l.group, x, z: -1.3, depth: 0.8, side: 'R' });
@@ -542,12 +721,12 @@ export function buildCafe(book: Book, spread: number, light: LightName): CafeSce
   const pl2 = makeSheet({ w: 1.7, h: 1.6, draw: paintPlantsRight, back: '#4f6b3a' });
   s.add({ obj: pl2.group, x: 4.4, z: -0.8, depth: 0.45, side: 'R' });
   const pl3 = makeSheet({ w: 1.3, h: 1.3, draw: paintPlantsFront, back: '#4f6b3a' });
-  s.add({ obj: pl3.group, x: 4.95, z: 1.8, depth: 0.05, side: 'R' });
+  s.add({ obj: pl3.group, x: 4.95, z: 1.2, depth: 0.05, side: 'R' });
 
   const scooter = makeSheet({ w: 1.9, h: 1.2, draw: paintScooter, back: '#4a6f6b', res: 200 });
-  s.add({ obj: scooter.group, x: 3.0, z: 2.2, depth: 0.02, side: 'R' });
+  s.add({ obj: scooter.group, x: 2.9, z: 1.65, depth: 0.02, side: 'R' });
   const potsL = makeSheet({ w: 1.4, h: 1.2, draw: paintPotsLeftFront, back: '#4f6b3a' });
-  s.add({ obj: potsL.group, x: -4.6, z: 2.0, depth: 0.03, side: 'L' });
+  s.add({ obj: potsL.group, x: -4.6, z: 1.3, depth: 0.03, side: 'L' });
 
   const aframe = makeSheet({ w: 0.9, h: 1.3, draw: paintAFrame, back: '#7a4a2a', res: 220 });
   s.add({ obj: aframe.group, x: 1.55, z: 0.05, depth: 0.2, side: 'R' });
@@ -555,9 +734,28 @@ export function buildCafe(book: Book, spread: number, light: LightName): CafeSce
   s.add({ obj: story.group, x: 3.95, z: 0.15, depth: 0.2, side: 'R' });
 
   const me = makeSheet({ w: 1.1, h: 1.75, draw: (c, px) => paintMe(c, px, typing), back: '#2b3760', res: 260 });
-  s.add({ obj: me.group, x: -2.35, z: -0.3, depth: 0.35, side: 'L' });
+  const meL = s.add({ obj: me.group, x: -2.35, z: -0.3, depth: 0.35, side: 'L' });
   const table = makeSheet({ w: 1.3, h: 1.25, draw: (c, px) => paintTable(c, px, screen, night()), back: '#24201d', res: 300, glow: true });
   const tableL = s.add({ obj: table.group, x: -1.55, z: -0.05, depth: 0.3, side: 'L' });
+
+  // ---------- life ----------
+  const clouds = [[-3.5, 4.6, 0.05], [2.5, 5.0, 0.035]].map(([x, y, v]) => {
+    const cl = makeSheet({ w: 1.4, h: 0.55, draw: (c, px) => paintCloud(c, px, cur), back: '#e9e2d2', res: 120 });
+    const L = s.add({ obj: cl.group, x: 0, z: -2.55, depth: 0.99, side: 'M', wiggle: false });
+    cl.group.position.set(x, y, 0);
+    return { cl, L, v };
+  });
+  const walkerFrames = 4;
+  let wf = 0, wAcc = 0, wT = 0;
+  const walker = makeSheet({ w: 0.8, h: 2.1, draw: (c, px) => paintWalker(c, px, wf), back: '#b07a52', res: 200 });
+  s.add({ obj: walker.group, x: 0, z: 1.1, depth: 0.08, side: 'M', wiggle: false });
+  let flick = 0, catT = 0;
+  const cat = makeSheet({ w: 0.7, h: 0.6, draw: (c, px) => paintCat(c, px, flick), back: '#c4702e', res: 260 });
+  s.add({ obj: cat.group, x: 4.05, z: -0.78, depth: 0.4, side: 'R' });
+  const pigeon = makeSheet({ w: 0.4, h: 3.88, draw: (c, px) => paintPigeon(c, px), back: '#7c838d', res: 260 });
+  s.add({ obj: pigeon.group, x: -1.5, z: -1.69, depth: 0.9, side: 'L' });
+  let pigT = 3, pigHop = 0, pigDir = 1;
+  const sway = [tree, pl3, potsL, pl1, pl2];
 
   // a warm light inside the cafe, stronger after dark
   const insideLight = new THREE.PointLight(0xffc98a, 0, 8, 2);
@@ -565,13 +763,17 @@ export function buildCafe(book: Book, spread: number, light: LightName): CafeSce
 
   const glow = () => {
     inside.setGlow(night() ? 0.5 : 0.08);
-    court.setGlow(night() ? 0.18 : 0);
+    creeper.setGlow(night() ? 0.22 : 0);
     table.setGlow(night() ? 0.5 : 0.15);
     for (const L of lanterns) L.l.setGlow(lampsOn ? (night() ? 0.6 : 0.25) : 0);
   };
   const toggleLamps = () => { lampsOn = !lampsOn; for (const L of lanterns) L.l.repaint(); glow(); };
   for (const L of lanterns) L.layer.onClick = toggleLamps;
-  tableL.onClick = () => { screen = screen === 'code' ? 'stack' : screen === 'stack' ? 'hello' : 'code'; table.repaint(); };
+  // clicking me or my table brings the camera in close; the table also flips the laptop's screen
+  const focusAt = new THREE.Vector3();
+  const focus = () => { me.group.getWorldPosition(focusAt); focusAt.y += 0.9; focusAt.x += 0.45; onFocus?.(focusAt); };
+  tableL.onClick = () => { screen = screen === 'code' ? 'stack' : screen === 'stack' ? 'hello' : 'code'; table.repaint(); focus(); };
+  meL.onClick = focus;
   glow();
 
   return {
@@ -580,17 +782,51 @@ export function buildCafe(book: Book, spread: number, light: LightName): CafeSce
       const wasNight = night();
       cur = name;
       if (night() !== wasNight) { lampsOn = night(); for (const L of lanterns) L.l.repaint(); }
-      sky.repaint(); court.repaint(); inside.repaint(); door.repaint(); table.repaint();
+      sky.repaint(); creeper.repaint(); inside.repaint(); for (const k of clouds) k.cl.repaint(); door.repaint(); table.repaint();
       glow();
     },
     tick(dt, isTyping) {
       const n = night();
+      const live = s.open > 0.97;
+      let moving = false;
+      if (live) {
+        moving = true;
+        const t = performance.now() / 1000;
+        // clouds drift right and wrap around
+        for (const k of clouds) { k.cl.group.position.x += k.v * dt; if (k.cl.group.position.x > 5.6) k.cl.group.position.x = -5.6; }
+        // someone walks past every half minute or so, right to left
+        wT += dt;
+        const cycle = 26, walkFor = 15;
+        const p = (wT % cycle) / walkFor;
+        walker.group.visible = p <= 1;
+        if (p <= 1) {
+          walker.group.position.x = 5.6 - p * 11.2;
+          wAcc += dt;
+          if (wAcc > 0.16) { wAcc = 0; wf = (wf + 1) % walkerFrames; walker.repaint(); }
+        }
+        // the cat's tail, now and then
+        catT += dt;
+        if (catT > 3.5) { catT = 0; flick = 1; cat.repaint(); }
+        else if (flick && catT > 0.5) { flick = 0; cat.repaint(); }
+        // the pigeon hops along the wall top
+        pigT -= dt;
+        if (pigT < 0) { pigT = 4 + Math.random() * 5; pigHop = 1; }
+        if (pigHop > 0) {
+          pigHop = Math.max(0, pigHop - dt * 2.2);
+          pigeon.group.position.y = Math.sin(pigHop * Math.PI) * 0.12;
+          pigeon.group.position.x += dt * 0.35 * pigDir;
+          if (Math.abs(pigeon.group.position.x) > 0.7) { pigDir *= -1; pigeon.group.scale.x = pigDir; }
+        }
+        // leaves move a little in the breeze
+        sway.forEach((sh, i) => { sh.group.rotation.z = Math.sin(t * (0.6 + i * 0.13) + i) * (i === 0 ? 0.008 : 0.012); });
+      }
       for (const L of lanterns) L.pl.intensity = lampsOn ? (n ? 2.2 : 0.6) * L.layer.s : 0;
       insideLight.intensity = (n ? 4 : 1.2) * s.open;
-      if (!isTyping) return false;
-      tAcc += dt;
-      if (tAcc > 0.18) { tAcc = 0; typing = typing ? 0 : 1; me.repaint(); return true; }
-      return false;
+      if (isTyping) {
+        tAcc += dt;
+        if (tAcc > 0.18) { tAcc = 0; typing = typing ? 0 : 1; me.repaint(); moving = true; }
+      }
+      return moving;
     },
   };
 }
