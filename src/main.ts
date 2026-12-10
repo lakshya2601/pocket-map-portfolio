@@ -5,15 +5,15 @@ import { Book, LeafSpec } from './engine/book';
 import { CameraRig, shot } from './engine/camera';
 import { makeDesk, makeMug, makeSpine } from './engine/desk';
 import { Lighting, LIGHTS, LightName, lightNow } from './engine/light';
-import { buildHome, floorFace } from './scenes/home';
+import { buildCafe, groundFace } from './scenes/cafe';
 import { lerp } from './engine/motion';
 
 // Pocket Map, checkpoint 1: the engine. A thick pop-up book on a desk that opens and turns.
 // Pages are blank on purpose; art comes in phase 2.
 
-const SPREADS = ['Cover', 'Home desk', 'Map of India', 'Projects', 'Dhar and Mandu', 'Himalayas', 'Bengaluru and contact'];
+const SPREADS = ['Cover', 'neighbourhood, Indore', 'Map of India', 'Projects', 'Dhar and Mandu', 'Himalayas', 'Bengaluru and contact'];
 const CAPTIONS: Record<number, string> = {
-  1: 'Lakshya is at his <b>home desk in Indore</b>, building with Python and FastAPI at Sharvex Technologies.',
+  1: 'Lakshya is at <b>neighbourhood</b>, his coffee spot in Saket Nagar, Indore, building with Python and FastAPI.',
 };
 const PAPER = '#e8e0cf', KRAFT = '#8f6239', COFFEE = '#3b2418';
 
@@ -178,8 +178,8 @@ async function main() {
     piece: { w: W, h: H, thick: 0.032, radius: 0.03, front, back, edge: 0xeee4d0, seed },
   });
   const leaves: LeafSpec[] = [
-    { piece: { w: CW, h: CH, thick: 0.1, radius: 0.08, front: coverFront, back: floorFace('L', CW, CH), edge: 0x6e4f33, seed: 1 } },
-    board(floorFace('R', W, H), atlasPage(2, 'right', 'Pocket Map'), 2),
+    { piece: { w: CW, h: CH, thick: 0.1, radius: 0.08, front: coverFront, back: groundFace('L', CW, CH), edge: 0x6e4f33, seed: 1 } },
+    board(groundFace('R', W, H), atlasPage(2, 'right', 'Pocket Map'), 2),
     board(atlasPage(3, 'left', 'Map of India', 'map of India'), atlasPage(4, 'right', 'Pocket Map'), 3),
     board(atlasPage(5, 'left', 'Projects', 'projects'), atlasPage(6, 'right', 'Pocket Map'), 4),
     board(atlasPage(7, 'left', 'Dhar and Mandu', 'Dhar and Mandu'), atlasPage(8, 'right', 'Pocket Map'), 5),
@@ -190,7 +190,7 @@ async function main() {
   scene.add(book.group);
   book.group.add(makeSpine(CH, 0.1 + 5 * 0.032 - 0.02));
 
-  const home = buildHome(book, 1, lighting.current);
+  const home = buildCafe(book, 1, lighting.current);
   const scenes = [home.scene];
 
   const mug = makeMug();
