@@ -4,12 +4,17 @@ import { configurePaper, roundRect, PieceSpec, FaceSpec } from './engine/paper';
 import { Book, LeafSpec } from './engine/book';
 import { CameraRig, shot } from './engine/camera';
 import { makeDesk, makeMug, makeSpine } from './engine/desk';
+import { Lighting, LIGHTS, LightName, lightNow } from './engine/light';
+import { buildHome, floorFace } from './scenes/home';
 import { lerp } from './engine/motion';
 
 // Pocket Map, checkpoint 1: the engine. A thick pop-up book on a desk that opens and turns.
 // Pages are blank on purpose; art comes in phase 2.
 
-const SPREADS = ['Cover', 'Map of India', 'Home desk', 'Projects', 'Dhar and Mandu', 'Himalayas', 'Bengaluru and contact'];
+const SPREADS = ['Cover', 'Home desk', 'Map of India', 'Projects', 'Dhar and Mandu', 'Himalayas', 'Bengaluru and contact'];
+const CAPTIONS: Record<number, string> = {
+  1: 'Lakshya is at his <b>home desk in Indore</b>, building with Python and FastAPI at Sharvex Technologies.',
+};
 const PAPER = '#e8e0cf', KRAFT = '#8f6239', COFFEE = '#3b2418';
 
 async function fonts() {
@@ -161,71 +166,61 @@ async function main() {
   const stage = createStage(canvas, 0x24180f);
   const { scene, camera, sun, quality } = stage;
   configurePaper(quality === 'full' ? 1 : quality === 'phone' ? 0.75 : 0.5, stage.maxAniso);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
   scene.add(makeDesk(stage.maxAniso, quality === 'lite' ? 1024 : 2048));
-  const fill = new THREE.HemisphereLight(0xfff4e6, 0x3a2414, 0.35);
-  scene.add(fill);
+  const hemi = new THREE.HemisphereLight(0xfff4e6, 0x3a2414, 0.35);
+  scene.add(hemi);
+  const lighting = new Lighting(scene, sun, hemi, lightNow());
 
-  const W = 5.6, H = 7.6;
-  const board = (front: FaceSpec, back: FaceSpec, seed: number, popups?: LeafSpec['popups']): LeafSpec => ({
-    piece: { w: W, h: H, thick: 0.032, radius: 0.03, front, back, edge: 0xeee4d0, seed }, popups,
+  const W = 5.6, H = 7.6, CW = W + 0.12, CH = H + 0.16;
+  const board = (front: FaceSpec, back: FaceSpec, seed: number): LeafSpec => ({
+    piece: { w: W, h: H, thick: 0.032, radius: 0.03, front, back, edge: 0xeee4d0, seed },
   });
   const leaves: LeafSpec[] = [
-    { piece: { w: W + 0.12, h: H + 0.16, thick: 0.1, radius: 0.08, front: coverFront, back: endpaper('right', true, 7), edge: 0x6e4f33, seed: 1 } },
-    board(atlasPage(1, 'left', 'Map of India', 'map of India'), atlasPage(2, 'right', 'Pocket Map'), 2, [{
-      at: [0, -0.6],
-      piece: {
-        w: 2.8, h: 2.1, thick: 0.035, radius: 0.05, seed: 9, edge: 0xf1e7d3,
-        front: {
-          base: '#b88a58',
-          foil(c, w, h) { c.lineWidth = w / 60; roundRect(c, w * 0.06, h * 0.08, w * 0.88, h * 0.84, w * 0.04); c.stroke(); c.textAlign = 'center'; c.font = `500 ${h * 0.2}px Fraunces, serif`; c.fillText('pop-up', w / 2, h * 0.58); },
-        },
-        back: { base: '#a8794a' },
-      },
-    }]),
-    board(atlasPage(3, 'left', 'Home desk', 'home desk'), atlasPage(4, 'right', 'Pocket Map'), 3),
+    { piece: { w: CW, h: CH, thick: 0.1, radius: 0.08, front: coverFront, back: floorFace('L', CW, CH), edge: 0x6e4f33, seed: 1 } },
+    board(floorFace('R', W, H), atlasPage(2, 'right', 'Pocket Map'), 2),
+    board(atlasPage(3, 'left', 'Map of India', 'map of India'), atlasPage(4, 'right', 'Pocket Map'), 3),
     board(atlasPage(5, 'left', 'Projects', 'projects'), atlasPage(6, 'right', 'Pocket Map'), 4),
     board(atlasPage(7, 'left', 'Dhar and Mandu', 'Dhar and Mandu'), atlasPage(8, 'right', 'Pocket Map'), 5),
     board(atlasPage(9, 'left', 'Himalayas', 'Himalayas'), atlasPage(10, 'right', 'Pocket Map'), 6),
   ];
-  const base: PieceSpec = { w: W + 0.12, h: H + 0.16, thick: 0.1, radius: 0.08, front: atlasPage(11, 'left', 'Bengaluru and contact', 'Bengaluru and contact'), back: { base: KRAFT }, edge: 0x6e4f33, seed: 20 };
+  const base: PieceSpec = { w: CW, h: CH, thick: 0.1, radius: 0.08, front: atlasPage(11, 'left', 'Bengaluru and contact', 'Bengaluru and contact'), back: { base: KRAFT }, edge: 0x6e4f33, seed: 20 };
   const book = new Book(W, H, leaves, base);
   scene.add(book.group);
-  book.group.add(makeSpine(H + 0.16, 0.1 + 5 * 0.032 + 0.1));
+  book.group.add(makeSpine(CH, 0.1 + 5 * 0.032 - 0.02));
+
+  const home = buildHome(book, 1, lighting.current);
+  const scenes = [home.scene];
 
   const mug = makeMug();
   mug.position.set(W + 2.6, 0, -1.2);
   scene.add(mug);
 
-  // ---------- camera shots ----------
+  // ---------- camera shots: closed from above at an angle, open from the front, low, like a stage ----------
   const shots = {
     closed: shot([W / 2 + 0.6, 0, 0.4], -0.32, 0.92, [W * 1.9, H * 1.25]),
-    open: shot([0, 0, 0.55], 0, 1.0, [W * 2.25, H * 1.15]),
+    // the scene stands 5 units tall; aim a little low so the caption sits under the book, not on it
+    open: shot([0, 1.25, 0.2], 0, 0.6, [W * 2.1, H * 1.0, 5.4]),
   };
   const rig = new CameraRig(camera, canvas, shots.closed);
-
-  // ---------- light follows the book open ----------
-  const dClosed = new THREE.Vector3(-0.62, 1, 0.5).normalize(), dOpen = new THREE.Vector3(-0.45, 1, 0.78).normalize();
-  const dir = new THREE.Vector3();
-  const placeSun = () => {
-    const o = book.openness;
-    dir.copy(dClosed).lerp(dOpen, o).normalize();
-    sun.target.position.set(lerp(W / 2, 0, o), 0, 0);
-    sun.position.copy(sun.target.position).addScaledVector(dir, 36);
-  };
 
   // ---------- UI ----------
   const $ = (id: string) => document.getElementById(id)!;
   const openBtn = $('open'), pager = $('pager'), closeBtn = $('close'), label = $('label'), sub = $('sub');
+  const caption = $('caption'), capText = $('captext'), card = $('card');
   const show = () => {
     const s = book.spread;
     openBtn.hidden = s !== 0;
     pager.hidden = s === 0;
     closeBtn.hidden = s === 0;
     label.textContent = SPREADS[s];
-    sub.textContent = `${s} of ${book.spreads} · blank until phase 2`;
+    sub.textContent = `${s} of ${book.spreads}` + (CAPTIONS[s] ? '' : ' · coming next');
     ($('prev') as HTMLButtonElement).disabled = s <= 1;
     ($('next') as HTMLButtonElement).disabled = s >= book.spreads;
+    caption.classList.toggle('on', !!CAPTIONS[s]);
+    if (CAPTIONS[s]) capText.innerHTML = CAPTIONS[s];
+    if (s !== 1) card.classList.remove('on');
     rig.set(s === 0 ? shots.closed : shots.open);
     stage.invalidate();
   };
@@ -234,38 +229,80 @@ async function main() {
   closeBtn.onclick = () => go(0);
   $('prev').onclick = () => go(book.spread - 1);
   $('next').onclick = () => go(book.spread + 1);
+  $('more').onclick = () => card.classList.add('on');
+  $('cardx').onclick = () => card.classList.remove('on');
   addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && card.classList.contains('on')) { card.classList.remove('on'); return; }
     if (e.key === 'ArrowRight') go(book.spread + 1);
     else if (e.key === 'ArrowLeft') go(book.spread - 1);
     else if (e.key === 'Escape') go(0);
   });
 
-  // click the book: closed → open it; open → right page forward, left page back
+  // time of day: follows India's clock, and can be picked
+  const lightBtn = $('lightbtn'), lightMenu = $('lightmenu');
+  const clock = () => new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date());
+  const paintLightBtn = () => { lightBtn.innerHTML = `${clock()} IST · ${LIGHTS[lighting.current].label} <span aria-hidden="true">▾</span>`; };
+  lightMenu.innerHTML = (Object.keys(LIGHTS) as LightName[]).map((k) => `<button data-l="${k}" role="menuitemradio">${LIGHTS[k].label}</button>`).join('');
+  const setLight = (k: LightName) => {
+    lighting.set(k); home.setLight(k); paintLightBtn();
+    lightMenu.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.l === k)));
+    stage.invalidate();
+  };
+  lightBtn.onclick = () => { const open = lightMenu.hidden; lightMenu.hidden = !open; lightBtn.setAttribute('aria-expanded', String(open)); };
+  lightMenu.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button'); if (!b) return;
+    setLight(b.dataset.l as LightName); lightMenu.hidden = true; lightBtn.setAttribute('aria-expanded', 'false');
+  });
+  setLight(lighting.current);
+  setInterval(paintLightBtn, 30000);
+
+  // ---------- pointer: open the book, turn pages, touch the pop-ups ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  const hit = (e: PointerEvent) => {
+  const pick = (e: PointerEvent) => {
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    return ray.intersectObject(book.group, true)[0];
+    return ray.intersectObject(book.group, true).find((h) => h.object.visible);
   };
+  const layerOf = (o: THREE.Object3D | null) => { while (o) { if (o.userData.layer) return o.userData.layer; o = o.parent; } return null; };
   canvas.addEventListener('pointerup', (e) => {
     if (!rig.wasClick) return;
-    const h = hit(e);
+    const h = pick(e);
     if (!h) return;
+    const layer = layerOf(h.object);
+    if (layer && book.spread > 0) {
+      const sc = scenes.find((x) => x.layers.includes(layer));
+      sc?.poke(layer);
+      if (layer.onClick) { layer.onClick(); stage.invalidate(); return; }
+      return;
+    }
     if (book.spread === 0) go(1);
     else go(book.spread + (book.side(h.point) > 0 ? 1 : -1));
   });
-  let over = false;
+  let over: unknown = null;
   canvas.addEventListener('pointermove', (e) => {
-    const h = !!hit(e);
-    canvas.style.cursor = h ? 'pointer' : 'grab';
-    if (h !== over) { over = h; book.peek(h); }
+    const h = pick(e);
+    const layer = h ? layerOf(h.object) : null;
+    canvas.style.cursor = layer?.onClick ? 'pointer' : h ? (book.spread === 0 ? 'pointer' : 'pointer') : 'grab';
+    if (layer && layer !== over && !reduce.matches) {
+      const sc = scenes.find((x) => x.layers.includes(layer));
+      sc?.poke(layer);
+    }
+    over = layer;
+    const isBook = !!h;
+    if (book.spread === 0) book.peek(isBook);
   });
 
+  const aim = new THREE.Vector3();
   stage.onFrame((dt) => {
-    const a = book.update(dt);
-    placeSun();
-    const b = rig.update(dt);
-    return a || b;
+    let moving = book.update(dt);
+    for (const sc of scenes) if (sc.update(dt)) moving = true;
+    const typing = !reduce.matches && book.spread === 1 && home.scene.open > 0.98;
+    if (home.tick(dt, typing)) moving = true;
+    const o = book.openness;
+    aim.set(lerp(W / 2, 0, o), 0, 0);
+    if (lighting.update(dt, aim)) moving = true;
+    if (rig.update(dt)) moving = true;
+    return moving;
   });
   show();
   stage.start();

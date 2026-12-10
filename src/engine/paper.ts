@@ -21,6 +21,7 @@ export interface PieceSpec {
   thick?: number;
   radius?: number;        // corner radius for the default rounded rectangle
   outline?: [number, number][]; // custom outline in units, centred on 0,0
+  holes?: [number, number][][]; // openings cut through, same units
   front?: FaceSpec;
   back?: FaceSpec;
   edge?: number;          // colour of the paper core seen on the edges
@@ -139,6 +140,11 @@ export function makePiece(spec: PieceSpec) {
     shape.lineTo(x + r, y + h); shape.quadraticCurveTo(x, y + h, x, y + h - r);
     shape.lineTo(x, y + r); shape.quadraticCurveTo(x, y, x + r, y);
   }
+  for (const h of spec.holes ?? []) {
+    const p = new THREE.Path();
+    h.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+    shape.holes.push(p);
+  }
   const bev = Math.min(thick * 0.3, 0.012);
   const raw = new THREE.ExtrudeGeometry(shape, {
     depth: thick - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 10,
@@ -183,4 +189,71 @@ export function makePiece(spec: PieceSpec) {
   const mesh = new THREE.Mesh(geo, [front.mat, back.mat, edge]);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
+}
+
+// ---------- cut-out sheets: a picture on card, cut along its outline ----------
+
+export interface SheetSpec {
+  w: number; h: number;          // units; the sheet stands on its bottom edge
+  draw: (c: CanvasRenderingContext2D, px: number) => void; // drawn in units (1 = one world unit), y down from the top
+  back?: string;                 // colour of the bare card behind
+  res?: number;
+  glow?: boolean;                // can light up (screen, lamp)
+}
+
+export interface Sheet {
+  group: THREE.Group;
+  front: THREE.Mesh;
+  mat: THREE.MeshPhysicalMaterial;
+  repaint(draw?: SheetSpec['draw']): void;
+  setGlow(v: number): void;
+}
+
+export function makeSheet(spec: SheetSpec): Sheet {
+  const res = Math.round((spec.res ?? 170) * RES_SCALE);
+  const W = Math.max(32, Math.round(spec.w * res)), H = Math.max(32, Math.round(spec.h * res));
+  const cv = canvas(W, H), c = cv.getContext('2d')!;
+  const sil = canvas(W, H), sc = sil.getContext('2d')!;
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = MAX_ANISO;
+  const backMap = new THREE.CanvasTexture(sil);
+  backMap.colorSpace = THREE.SRGBColorSpace;
+  let draw = spec.draw;
+  const paint = () => {
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    c.save(); c.scale(W / spec.w, H / spec.h); draw(c, W / spec.w); c.restore();
+    // a whisper of paper tooth over the picture
+    c.save(); c.globalCompositeOperation = 'source-atop';
+    const r = rng(W * 7 + H);
+    for (let i = 0; i < (W * H) / 140; i++) {
+      c.fillStyle = r() < 0.5 ? 'rgba(60,40,20,.06)' : 'rgba(255,250,240,.07)';
+      c.fillRect(r() * W, r() * H, 1.3, 1.3);
+    }
+    c.restore();
+    // the back is the same outline in bare card
+    sc.clearRect(0, 0, W, H); sc.drawImage(cv, 0, 0);
+    sc.globalCompositeOperation = 'source-in'; sc.fillStyle = spec.back ?? '#d8c7a6'; sc.fillRect(0, 0, W, H);
+    sc.globalCompositeOperation = 'source-over';
+    map.needsUpdate = true; backMap.needsUpdate = true;
+  };
+  paint();
+  const geo = new THREE.PlaneGeometry(spec.w, spec.h);
+  geo.translate(0, spec.h / 2, 0);
+  const mat = new THREE.MeshPhysicalMaterial({
+    map, transparent: true, alphaTest: 0.5, roughness: 0.88, metalness: 0,
+    sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xfff2dc),
+    emissive: new THREE.Color(0xffffff), emissiveMap: spec.glow ? map : null, emissiveIntensity: 0,
+  });
+  const front = new THREE.Mesh(geo, mat);
+  const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: backMap, transparent: true, alphaTest: 0.5, roughness: 0.92 }));
+  back.rotation.y = Math.PI; back.position.z = -0.006;
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
+  for (const m of [front, back]) { m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = depth; }
+  const group = new THREE.Group();
+  group.add(front, back);
+  return {
+    group, front, mat,
+    repaint(d) { if (d) draw = d; paint(); },
+    setGlow(v) { mat.emissiveIntensity = spec.glow ? v : 0; },
+  };
 }

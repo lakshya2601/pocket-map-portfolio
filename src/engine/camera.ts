@@ -3,7 +3,7 @@ import { damp, clamp, lerp } from './motion';
 
 // A camera on a gentle rig. Drag to look around; let go and it drifts back with a little inertia.
 
-export interface Shot { look: THREE.Vector3; az: number; el: number; span: [number, number]; }
+export interface Shot { look: THREE.Vector3; az: number; el: number; span: [number, number, number?]; }
 
 export class CameraRig {
   look = new THREE.Vector3();
@@ -46,7 +46,7 @@ export class CameraRig {
   private fit(s: Shot) {
     const vfov = (this.cam.fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.cam.aspect);
-    const depthOnScreen = s.span[1] * Math.sin(s.el) + 0.6;
+    const depthOnScreen = s.span[1] * Math.sin(s.el) + (s.span[2] ?? 0) * Math.cos(s.el) + 0.6;
     return Math.max((s.span[0] / 2) / Math.tan(hfov / 2), (depthOnScreen / 2) / Math.tan(vfov / 2)) * 1.08;
   }
 
@@ -81,6 +81,6 @@ export class CameraRig {
   }
 }
 
-export const shot = (look: [number, number, number], az: number, el: number, span: [number, number]): Shot =>
+export const shot = (look: [number, number, number], az: number, el: number, span: [number, number, number?]): Shot =>
   ({ look: new THREE.Vector3(...look), az, el, span });
 export { lerp };

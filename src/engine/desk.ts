@@ -66,8 +66,8 @@ export function makeSpine(length: number, height: number) {
   const geo = new THREE.CylinderGeometry(height / 2, height / 2, length, 24, 1, false, Math.PI, Math.PI);
   const m = new THREE.Mesh(geo, cloth);
   m.rotation.x = Math.PI / 2;
-  m.position.set(0.02, height / 2, 0);
-  m.scale.set(0.35, 1, 1);
+  m.position.set(-0.02, height / 2, 0);
+  m.scale.set(0.22, 1, 1);
   m.castShadow = m.receiveShadow = true;
   return m;
 }

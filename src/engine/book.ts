@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { makePiece, PieceSpec } from './paper';
 import { Tween, clamp, smoother } from './motion';
 
-const TURN = 0.95; // seconds for a full page turn
+const TURN = 0.85;       // seconds for a page turn
+const FIRST_OPEN = 1.35; // opening the cover the first time is a moment, so it takes its time
 
 // A pop-up book made of stiff boards. Leaves hinge on the spine (the z axis at x = 0):
 // angle 0 = lying on the right stack, angle PI = turned over onto the left.
@@ -15,6 +16,7 @@ interface Leaf {
   holder: THREE.Group;
   thick: number;
   angle: Tween;
+  y: number;
   popups: { hinge: THREE.Group; open: number }[];
 }
 
@@ -25,6 +27,7 @@ export class Book {
   spread = 0;
   readonly W: number; readonly H: number;
   private baseThick: number;
+  private openedOnce = false;
 
   constructor(W: number, H: number, leaves: LeafSpec[], baseSpec: PieceSpec) {
     this.W = W; this.H = H;
@@ -53,7 +56,7 @@ export class Book {
         return { hinge, open: 0 };
       });
       this.group.add(pivot);
-      this.leaves.push({ pivot, holder, thick, angle: new Tween(0), popups });
+      this.leaves.push({ pivot, holder, thick, angle: new Tween(0), popups, y: 0 });
     });
     this.layout();
   }
@@ -69,12 +72,14 @@ export class Book {
     const idx = [...this.leaves.keys()];
     const order = dir > 0 ? idx : idx.reverse();
     let k = 0;
+    const first = from === 0 && !this.openedOnce;
+    if (spread > 0) this.openedOnce = true;
     order.forEach((i) => {
       const target = i < spread ? Math.PI : 0;
       const L = this.leaves[i];
       if (L.angle.target === target) return;
       const delay = k++ * 110;
-      setTimeout(() => L.angle.to(target, TURN, Math.PI), delay);
+      setTimeout(() => L.angle.to(target, first && i === 0 ? FIRST_OPEN : TURN, Math.PI), delay);
     });
   }
 
@@ -108,7 +113,8 @@ export class Book {
       left += L.thick / 2 + (i === 0 ? 0 : this.leaves[0].thick * 0); // the cover lies on the desk
       const a = clamp(L.angle.value, -0.2, Math.PI + 0.2);
       const t = smoother(a / Math.PI);
-      L.pivot.position.set(0, right + (left - right) * t, 0);
+      L.y = right + (left - right) * t;
+      L.pivot.position.set(0, L.y, 0);
       L.pivot.rotation.z = a;
 
       // pop-ups on this leaf's front stand up as the leaf before it lies open
@@ -119,6 +125,17 @@ export class Book {
         for (const p of L.popups) p.hinge.rotation.x = (Math.PI / 2) * stand;
       }
     });
+  }
+
+  /** The two pages of spread k: angle about the spine, centre height and thickness of each board. */
+  pages(k: number) {
+    const n = this.leaves.length;
+    const l = this.leaves[k - 1];
+    const r = k < n ? this.leaves[k] : null;
+    return {
+      aL: l.angle.value, yL: l.y, tL: l.thick,
+      aR: r ? r.angle.value : 0, yR: r ? r.y : this.baseThick / 2, tR: r ? r.thick : this.baseThick,
+    };
   }
 
   /** Which side of the open book a world point is on: -1 left, 1 right. */

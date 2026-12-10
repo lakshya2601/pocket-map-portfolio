@@ -9,6 +9,10 @@ A portfolio as a 3D pop-up book shaped like a pocket map, lying on a desk.
 - `src/engine/camera.ts` damped camera rig with drag, inertia and drift back
 - `src/engine/motion.ts` frame-rate independent springs and easing
 - `src/engine/desk.ts` desk, mug, cloth spine
+- `src/engine/popup.ts` pop-up layers: V-fold cards glued to a page or across the spine, standing up late in the opening, front first
+- `src/engine/light.ts` four lights following the time in India
+- `src/scenes/kit.ts` the shared cut-paper painting kit
+- `src/scenes/home.ts` the Home desk spread
 - `src/main.ts` the book's content
 
 ## Run
