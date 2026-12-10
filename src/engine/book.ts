@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { makePiece, PieceSpec } from './paper';
-import { Spring, clamp, smoother } from './motion';
+import { Tween, clamp, smoother } from './motion';
+
+const TURN = 0.95; // seconds for a full page turn
 
 // A pop-up book made of stiff boards. Leaves hinge on the spine (the z axis at x = 0):
 // angle 0 = lying on the right stack, angle PI = turned over onto the left.
@@ -12,7 +14,7 @@ interface Leaf {
   pivot: THREE.Group;
   holder: THREE.Group;
   thick: number;
-  angle: Spring;
+  angle: Tween;
   popups: { hinge: THREE.Group; open: number }[];
 }
 
@@ -51,7 +53,7 @@ export class Book {
         return { hinge, open: 0 };
       });
       this.group.add(pivot);
-      this.leaves.push({ pivot, holder, thick, angle: new Spring(0, 55, 0.82), popups });
+      this.leaves.push({ pivot, holder, thick, angle: new Tween(0), popups });
     });
     this.layout();
   }
@@ -72,14 +74,14 @@ export class Book {
       const L = this.leaves[i];
       if (L.angle.target === target) return;
       const delay = k++ * 110;
-      setTimeout(() => { L.angle.target = target; }, delay);
+      setTimeout(() => L.angle.to(target, TURN, Math.PI), delay);
     });
   }
 
   /** Little lift of the cover while the pointer is over a closed book. */
   peek(on: boolean) {
     if (this.spread !== 0) return;
-    this.leaves[0].angle.target = on ? 0.09 : 0;
+    this.leaves[0].angle.to(on ? 0.09 : 0, 0.35, 0.09);
   }
 
   /** How open the book is, 0..1, for the camera and the light. */
