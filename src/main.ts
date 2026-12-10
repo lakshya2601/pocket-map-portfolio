@@ -1,0 +1,275 @@
+import * as THREE from 'three';
+import { createStage } from './engine/stage';
+import { configurePaper, roundRect, PieceSpec, FaceSpec } from './engine/paper';
+import { Book, LeafSpec } from './engine/book';
+import { CameraRig, shot } from './engine/camera';
+import { makeDesk, makeMug, makeSpine } from './engine/desk';
+import { lerp } from './engine/motion';
+
+// Pocket Map, checkpoint 1: the engine. A thick pop-up book on a desk that opens and turns.
+// Pages are blank on purpose; art comes in phase 2.
+
+const SPREADS = ['Cover', 'Map of India', 'Home desk', 'Projects', 'Dhar and Mandu', 'Himalayas', 'Bengaluru and contact'];
+const PAPER = '#e8e0cf', KRAFT = '#8f6239', COFFEE = '#3b2418';
+
+async function fonts() {
+  try {
+    await Promise.race([
+      Promise.all(['500 120px Fraunces', '600 60px Caveat', '500 40px "DM Sans"'].map((f) => document.fonts.load(f))),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]);
+  } catch { /* fall back to system fonts */ }
+}
+
+// ---------- the cover ----------
+const coverFront: FaceSpec = {
+  base: KRAFT, rough: 0.9, grain: 1.2,
+  draw(c, W, H) {
+    // a darker band where a thumb would hold it
+    const g = c.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, 'rgba(60,35,15,.18)'); g.addColorStop(0.08, 'rgba(60,35,15,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  },
+  foil(c, W, H) {
+    const u = W / 100;
+    c.lineWidth = u * 0.5;
+    roundRect(c, u * 5, u * 5, W - u * 10, H - u * 10, u * 3); c.stroke();
+    c.lineWidth = u * 0.22;
+    roundRect(c, u * 6.6, u * 6.6, W - u * 13.2, H - u * 13.2, u * 2.2); c.stroke();
+    c.textAlign = 'center';
+    c.font = `500 ${u * 15}px Fraunces, Georgia, serif`;
+    c.fillText('Pocket', W / 2, H * 0.3);
+    c.fillText('Map', W / 2, H * 0.3 + u * 15);
+    c.font = `600 ${u * 6.4}px Caveat, cursive`;
+    c.fillText('India · places that made me', W / 2, H * 0.3 + u * 26);
+    // a small compass rose
+    const cx = W / 2, cy = H * 0.66, R = u * 10;
+    c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.lineWidth = u * 0.4; c.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      c.beginPath();
+      c.moveTo(cx + Math.cos(a) * R * 1.35, cy + Math.sin(a) * R * 1.35);
+      c.lineTo(cx + Math.cos(a + 0.5) * R * 0.28, cy + Math.sin(a + 0.5) * R * 0.28);
+      c.lineTo(cx + Math.cos(a - 0.5) * R * 0.28, cy + Math.sin(a - 0.5) * R * 0.28);
+      c.closePath(); c.fill();
+    }
+    c.font = `500 ${u * 3.6}px "DM Sans", sans-serif`;
+    c.fillText('LAKSHYA PORWAL', W / 2, H - u * 13);
+  },
+  emboss(c, W, H) {
+    // the title area pressed a touch into the board
+    const u = W / 100;
+    c.fillStyle = 'rgba(0,0,0,.25)';
+    roundRect(c, u * 12, H * 0.18, W - u * 24, u * 36, u * 3); c.fill();
+  },
+};
+
+// ---------- interior: every page is printed like a field atlas ----------
+const ICONS = ['cup', 'peak', 'star', 'leaf'] as const;
+function icon(c: CanvasRenderingContext2D, kind: typeof ICONS[number], x: number, y: number, s: number) {
+  c.beginPath();
+  if (kind === 'cup') {
+    c.moveTo(x - s, y - s * 0.6); c.lineTo(x + s * 0.8, y - s * 0.6); c.lineTo(x + s * 0.6, y + s * 0.8); c.lineTo(x - s * 0.8, y + s * 0.8); c.closePath();
+    c.moveTo(x + s * 1.25, y); c.arc(x + s * 0.95, y, s * 0.3, -1.4, 1.4);
+  } else if (kind === 'peak') {
+    c.moveTo(x - s * 1.3, y + s * 0.8); c.lineTo(x - s * 0.3, y - s * 0.9); c.lineTo(x + s * 0.2, y - s * 0.1); c.lineTo(x + s * 0.6, y - s * 0.6); c.lineTo(x + s * 1.3, y + s * 0.8);
+  } else if (kind === 'star') {
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, r = i % 2 ? s * 0.35 : s; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    c.closePath();
+  } else {
+    c.ellipse(x, y, s * 0.45, s, 0.6, 0, Math.PI * 2); c.moveTo(x - s * 0.5, y + s * 0.7); c.lineTo(x + s * 0.5, y - s * 0.7);
+  }
+  c.stroke();
+}
+
+/** spine: which edge of this face's canvas meets the spine: 'left' on a right-hand page, 'right' on a left-hand page */
+const atlasPage = (n: number, spine: 'left' | 'right', running: string, note?: string): FaceSpec => ({
+  base: PAPER, rough: 0.9, grain: 0.8,
+  draw(c, W, H) {
+    const u = W / 100, gx = spine === 'left' ? 0 : W, out = spine === 'left' ? W : 0, dir = spine === 'left' ? 1 : -1;
+    // age: warmer toward the edges
+    const v = c.createRadialGradient(W / 2, H / 2, W * 0.35, W / 2, H / 2, W * 0.95);
+    v.addColorStop(0, 'rgba(150,100,50,0)'); v.addColorStop(1, 'rgba(150,100,50,.16)');
+    c.fillStyle = v; c.fillRect(0, 0, W, H);
+    // graticule: faint lines of latitude and longitude
+    c.strokeStyle = 'rgba(70,105,100,.09)'; c.lineWidth = u * 0.18;
+    for (let x = u * 10; x < W; x += u * 12) { c.beginPath(); c.moveTo(x, u * 9); c.lineTo(x + u * 1.5, H - u * 9); c.stroke(); }
+    for (let y = u * 14; y < H - u * 8; y += u * 12) { c.beginPath(); c.moveTo(u * 7, y); c.quadraticCurveTo(W / 2, y - u * 1.6, W - u * 7, y); c.stroke(); }
+    // printed frame with ticks along the top, like an atlas border
+    c.strokeStyle = 'rgba(59,36,24,.55)'; c.lineWidth = u * 0.22;
+    c.strokeRect(u * 7, u * 9, W - u * 14, H - u * 18);
+    c.lineWidth = u * 0.12; c.strokeRect(u * 8, u * 10, W - u * 16, H - u * 20);
+    c.fillStyle = 'rgba(59,36,24,.55)';
+    for (let i = 7; i <= 93; i += 3) c.fillRect(u * i, u * 9 - u * (i % 15 ? 0.6 : 1.2), u * 0.12, u * (i % 15 ? 0.6 : 1.2));
+    // running head and folio on the outer side
+    c.fillStyle = 'rgba(59,36,24,.62)';
+    c.font = `500 ${u * 2.3}px "DM Sans", sans-serif`;
+    c.textAlign = spine === 'left' ? 'right' : 'left';
+    c.fillText(running.toUpperCase().split('').join(String.fromCharCode(8202)), spine === 'left' ? W - u * 8 : u * 8, u * 6.6);
+    const fx = out - dir * u * 10;
+    c.beginPath(); c.arc(fx, H - u * 5, u * 2.6, 0, Math.PI * 2);
+    c.strokeStyle = 'rgba(59,36,24,.5)'; c.lineWidth = u * 0.2; c.stroke();
+    c.textAlign = 'center'; c.font = `500 ${u * 2.4}px "DM Sans", sans-serif`;
+    c.fillText(String(n), fx, H - u * 4.1);
+    if (note) {
+      c.font = `600 ${u * 6.5}px Caveat, cursive`; c.fillStyle = 'rgba(59,36,24,.28)';
+      c.fillText(note, W / 2, H / 2);
+    }
+    // the gutter: paper darkens as it dives into the spine
+    const g = c.createLinearGradient(gx, 0, gx + dir * u * 11, 0);
+    g.addColorStop(0, 'rgba(70,40,18,.42)'); g.addColorStop(0.35, 'rgba(70,40,18,.12)'); g.addColorStop(1, 'rgba(70,40,18,0)');
+    c.fillStyle = g; c.fillRect(Math.min(gx, gx + dir * u * 11), 0, u * 11, H);
+  },
+});
+
+/** kraft endpaper with a hand-drawn pattern, and a bookplate */
+const endpaper = (spine: 'left' | 'right', plate: boolean, seed: number): FaceSpec => ({
+  base: '#9c6d41', rough: 0.92, grain: 1.1,
+  draw(c, W, H) {
+    const u = W / 100;
+    let r = seed;
+    const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    c.strokeStyle = 'rgba(50,28,12,.3)'; c.lineWidth = u * 0.28; c.lineJoin = c.lineCap = 'round';
+    let k = 0;
+    for (let y = u * 4; y < H; y += u * 7.5) {
+      for (let x = k % 2 ? u * 7 : u * 3; x < W; x += u * 8) {
+        icon(c, ICONS[Math.floor(rand() * 4)], x + (rand() - 0.5) * u * 1.5, y + (rand() - 0.5) * u * 1.5, u * 1.4);
+      }
+      k++;
+    }
+    if (plate) {
+      const pw = u * 56, ph = u * 30, px = (W - pw) / 2, py = H * 0.36;
+      c.save(); c.shadowColor = 'rgba(40,20,8,.35)'; c.shadowBlur = u * 1.2; c.shadowOffsetY = u * 0.5;
+      roundRect(c, px, py, pw, ph, u * 2); c.fillStyle = '#efe5cf'; c.fill(); c.restore();
+      c.strokeStyle = 'rgba(59,36,24,.6)'; c.lineWidth = u * 0.25; roundRect(c, px + u * 2, py + u * 2, pw - u * 4, ph - u * 4, u * 1.4); c.stroke();
+      c.textAlign = 'center'; c.fillStyle = 'rgba(59,36,24,.6)';
+      c.font = `500 ${u * 2.4}px "DM Sans", sans-serif`; c.fillText('THIS  BOOK  BELONGS  TO', W / 2, py + u * 10);
+      c.fillStyle = COFFEE; let fs = u * 8; c.font = `600 ${fs}px Caveat, cursive`;
+      while (c.measureText('Lakshya Porwal').width > pw - u * 10 && fs > u * 3) { fs *= 0.92; c.font = `600 ${fs}px Caveat, cursive`; }
+      c.fillText('Lakshya Porwal', W / 2, py + u * 21);
+    }
+    const gx = spine === 'left' ? 0 : W, dir = spine === 'left' ? 1 : -1;
+    const g = c.createLinearGradient(gx, 0, gx + dir * u * 9, 0);
+    g.addColorStop(0, 'rgba(40,20,8,.45)'); g.addColorStop(1, 'rgba(40,20,8,0)');
+    c.fillStyle = g; c.fillRect(Math.min(gx, gx + dir * u * 9), 0, u * 9, H);
+  },
+});
+
+async function main() {
+  await fonts();
+  const canvas = document.getElementById('stage') as HTMLCanvasElement;
+  const stage = createStage(canvas, 0x24180f);
+  const { scene, camera, sun, quality } = stage;
+  configurePaper(quality === 'full' ? 1 : quality === 'phone' ? 0.75 : 0.5, stage.maxAniso);
+
+  scene.add(makeDesk(stage.maxAniso, quality === 'lite' ? 1024 : 2048));
+  const fill = new THREE.HemisphereLight(0xfff4e6, 0x3a2414, 0.35);
+  scene.add(fill);
+
+  const W = 5.6, H = 7.6;
+  const board = (front: FaceSpec, back: FaceSpec, seed: number, popups?: LeafSpec['popups']): LeafSpec => ({
+    piece: { w: W, h: H, thick: 0.032, radius: 0.03, front, back, edge: 0xeee4d0, seed }, popups,
+  });
+  const leaves: LeafSpec[] = [
+    { piece: { w: W + 0.12, h: H + 0.16, thick: 0.1, radius: 0.08, front: coverFront, back: endpaper('right', true, 7), edge: 0x6e4f33, seed: 1 } },
+    board(atlasPage(1, 'left', 'Map of India', 'map of India'), atlasPage(2, 'right', 'Pocket Map'), 2, [{
+      at: [0, -0.6],
+      piece: {
+        w: 2.8, h: 2.1, thick: 0.035, radius: 0.05, seed: 9, edge: 0xf1e7d3,
+        front: {
+          base: '#b88a58',
+          foil(c, w, h) { c.lineWidth = w / 60; roundRect(c, w * 0.06, h * 0.08, w * 0.88, h * 0.84, w * 0.04); c.stroke(); c.textAlign = 'center'; c.font = `500 ${h * 0.2}px Fraunces, serif`; c.fillText('pop-up', w / 2, h * 0.58); },
+        },
+        back: { base: '#a8794a' },
+      },
+    }]),
+    board(atlasPage(3, 'left', 'Home desk', 'home desk'), atlasPage(4, 'right', 'Pocket Map'), 3),
+    board(atlasPage(5, 'left', 'Projects', 'projects'), atlasPage(6, 'right', 'Pocket Map'), 4),
+    board(atlasPage(7, 'left', 'Dhar and Mandu', 'Dhar and Mandu'), atlasPage(8, 'right', 'Pocket Map'), 5),
+    board(atlasPage(9, 'left', 'Himalayas', 'Himalayas'), atlasPage(10, 'right', 'Pocket Map'), 6),
+  ];
+  const base: PieceSpec = { w: W + 0.12, h: H + 0.16, thick: 0.1, radius: 0.08, front: atlasPage(11, 'left', 'Bengaluru and contact', 'Bengaluru and contact'), back: { base: KRAFT }, edge: 0x6e4f33, seed: 20 };
+  const book = new Book(W, H, leaves, base);
+  scene.add(book.group);
+  book.group.add(makeSpine(H + 0.16, 0.1 + 5 * 0.032 + 0.1));
+
+  const mug = makeMug();
+  mug.position.set(W + 2.6, 0, -1.2);
+  scene.add(mug);
+
+  // ---------- camera shots ----------
+  const shots = {
+    closed: shot([W / 2 + 0.6, 0, 0.4], -0.32, 0.92, [W * 1.9, H * 1.25]),
+    open: shot([0, 0, 0.55], 0, 1.0, [W * 2.25, H * 1.15]),
+  };
+  const rig = new CameraRig(camera, canvas, shots.closed);
+
+  // ---------- light follows the book open ----------
+  const dClosed = new THREE.Vector3(-0.62, 1, 0.5).normalize(), dOpen = new THREE.Vector3(-0.45, 1, 0.78).normalize();
+  const dir = new THREE.Vector3();
+  const placeSun = () => {
+    const o = book.openness;
+    dir.copy(dClosed).lerp(dOpen, o).normalize();
+    sun.target.position.set(lerp(W / 2, 0, o), 0, 0);
+    sun.position.copy(sun.target.position).addScaledVector(dir, 36);
+  };
+
+  // ---------- UI ----------
+  const $ = (id: string) => document.getElementById(id)!;
+  const openBtn = $('open'), pager = $('pager'), closeBtn = $('close'), label = $('label'), sub = $('sub');
+  const show = () => {
+    const s = book.spread;
+    openBtn.hidden = s !== 0;
+    pager.hidden = s === 0;
+    closeBtn.hidden = s === 0;
+    label.textContent = SPREADS[s];
+    sub.textContent = `${s} of ${book.spreads} · blank until phase 2`;
+    ($('prev') as HTMLButtonElement).disabled = s <= 1;
+    ($('next') as HTMLButtonElement).disabled = s >= book.spreads;
+    rig.set(s === 0 ? shots.closed : shots.open);
+    stage.invalidate();
+  };
+  const go = (s: number) => { book.go(s); show(); };
+  openBtn.onclick = () => go(1);
+  closeBtn.onclick = () => go(0);
+  $('prev').onclick = () => go(book.spread - 1);
+  $('next').onclick = () => go(book.spread + 1);
+  addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') go(book.spread + 1);
+    else if (e.key === 'ArrowLeft') go(book.spread - 1);
+    else if (e.key === 'Escape') go(0);
+  });
+
+  // click the book: closed → open it; open → right page forward, left page back
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const hit = (e: PointerEvent) => {
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    return ray.intersectObject(book.group, true)[0];
+  };
+  canvas.addEventListener('pointerup', (e) => {
+    if (!rig.wasClick) return;
+    const h = hit(e);
+    if (!h) return;
+    if (book.spread === 0) go(1);
+    else go(book.spread + (book.side(h.point) > 0 ? 1 : -1));
+  });
+  let over = false;
+  canvas.addEventListener('pointermove', (e) => {
+    const h = !!hit(e);
+    canvas.style.cursor = h ? 'pointer' : 'grab';
+    if (h !== over) { over = h; book.peek(h); }
+  });
+
+  stage.onFrame((dt) => {
+    const a = book.update(dt);
+    placeSun();
+    const b = rig.update(dt);
+    return a || b;
+  });
+  show();
+  stage.start();
+  requestAnimationFrame(() => $('load').classList.add('gone'));
+}
+
+main();
