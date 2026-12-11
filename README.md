@@ -13,6 +13,8 @@ A portfolio as a 3D pop-up book shaped like a pocket map, lying on a desk.
 - `src/engine/light.ts` four lights following the time in India
 - `src/scenes/kit.ts` the shared cut-paper painting kit
 - `src/scenes/cafe.ts` the first spread: neighbourhood, a cafe in Saket Nagar, Indore
+- `src/scenes/map.ts` the second spread: the Map of India, the book's index
+- `src/scenes/india.json` India's official outline (DataMeet, Survey of India based) and state lines; neighbours and coast from Natural Earth, simplified
 - `src/main.ts` the book's content
 
 ## Run

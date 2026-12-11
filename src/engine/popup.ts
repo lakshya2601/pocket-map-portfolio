@@ -15,6 +15,7 @@ export interface LayerDef {
   hit?: THREE.Object3D;     // what the pointer can touch
   onClick?: () => void;
   wiggle?: boolean;         // flicks a little when the pointer brushes it
+  info?: { title: string; sub: string; spread?: number }; // shown on hover; a spread to turn to on click
 }
 
 interface Layer extends LayerDef { hinge: THREE.Group; s: number; wig: number; }
@@ -78,7 +79,8 @@ export class SpreadScene {
       }
       l.hinge.rotation.x = a;
       // folded inside a shut spread: out of sight; across the spine: only once the pages are nearly flat
-      l.hinge.visible = o > (l.side === 'M' ? 0.74 : 0.04);
+      // and once a layer has folded down flat it is inside the closing book, not lying across a lifting page
+      l.hinge.visible = o > (l.side === 'M' ? 0.74 : 0.04) && l.s > 0.02;
     }
     return moving;
   }

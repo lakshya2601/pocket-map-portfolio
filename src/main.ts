@@ -6,6 +6,7 @@ import { CameraRig, shot } from './engine/camera';
 import { makeDesk, makeMug, makeSpine } from './engine/desk';
 import { Lighting, LIGHTS, LightName, lightNow } from './engine/light';
 import { buildCafe, groundFace } from './scenes/cafe';
+import { buildMap, mapFace } from './scenes/map';
 import { lerp } from './engine/motion';
 
 // Pocket Map, checkpoint 1: the engine. A thick pop-up book on a desk that opens and turns.
@@ -13,6 +14,7 @@ import { lerp } from './engine/motion';
 
 const SPREADS = ['Cover', 'neighbourhood, Indore', 'Map of India', 'Projects', 'Dhar and Mandu', 'Himalayas', 'Bengaluru and contact'];
 const CAPTIONS: Record<number, string> = {
+  2: 'Places that made me. <b>Pick one</b> and I\'ll take you there.',
   1: 'Lakshya is at <b>neighbourhood</b>, his coffee spot in Saket Nagar, Indore, building with Python and FastAPI.',
 };
 const PAPER = '#e8e0cf', KRAFT = '#8f6239', COFFEE = '#3b2418';
@@ -179,8 +181,8 @@ async function main() {
   });
   const leaves: LeafSpec[] = [
     { piece: { w: CW, h: CH, thick: 0.1, radius: 0.08, front: coverFront, back: groundFace('L', CW, CH), edge: 0x6e4f33, seed: 1 } },
-    board(groundFace('R', W, H), atlasPage(2, 'right', 'Pocket Map'), 2),
-    board(atlasPage(3, 'left', 'Map of India', 'map of India'), atlasPage(4, 'right', 'Pocket Map'), 3),
+    board(groundFace('R', W, H), mapFace('L', W, H), 2),
+    board(mapFace('R', W, H), atlasPage(4, 'right', 'Pocket Map'), 3),
     board(atlasPage(5, 'left', 'Projects', 'projects'), atlasPage(6, 'right', 'Pocket Map'), 4),
     board(atlasPage(7, 'left', 'Dhar and Mandu', 'Dhar and Mandu'), atlasPage(8, 'right', 'Pocket Map'), 5),
     board(atlasPage(9, 'left', 'Himalayas', 'Himalayas'), atlasPage(10, 'right', 'Pocket Map'), 6),
@@ -195,7 +197,8 @@ async function main() {
     focused = true;
     rig.set(shot([at.x, at.y, at.z], -0.28, 0.34, [3.0, 1.2, 1.9]));
   });
-  const scenes = [home.scene];
+  const map = buildMap(book, 2, lighting.current);
+  const scenes = [home.scene, map.scene];
 
   const mug = makeMug();
   mug.position.set(W + 2.6, 0, -1.2);
@@ -208,6 +211,9 @@ async function main() {
     // close on the scene, not the whole book: the front edge of the pages may crop
     open: shot([0, 1.7, -0.35], 0, 0.5, [W * 1.82, 4.6, 4.8]),
   };
+  // the map lies nearly flat, so it is seen more from above
+  const mapShot = shot([-0.35, 0.3, 0.15], 0, 0.95, [W * 2.0, H * 1.02, 1.3]);
+  const shotFor = (s: number) => (s === 0 ? shots.closed : s === 2 ? mapShot : shots.open);
   const rig = new CameraRig(camera, canvas, shots.closed);
 
   // ---------- UI ----------
@@ -227,7 +233,7 @@ async function main() {
     if (CAPTIONS[s]) capText.innerHTML = CAPTIONS[s];
     if (s !== 1) card.classList.remove('on');
     focused = false;
-    rig.set(s === 0 ? shots.closed : shots.open);
+    rig.set(shotFor(s));
     stage.invalidate();
   };
   const go = (s: number) => { book.go(s); show(); };
@@ -239,7 +245,7 @@ async function main() {
   $('cardx').onclick = () => card.classList.remove('on');
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && card.classList.contains('on')) { card.classList.remove('on'); return; }
-    if (e.key === 'Escape' && focused) { focused = false; rig.set(shots.open); return; }
+    if (e.key === 'Escape' && focused) { focused = false; rig.set(shotFor(book.spread)); return; }
     if (e.key === 'ArrowRight') go(book.spread + 1);
     else if (e.key === 'ArrowLeft') go(book.spread - 1);
     else if (e.key === 'Escape') go(0);
@@ -251,7 +257,7 @@ async function main() {
   const paintLightBtn = () => { lightBtn.innerHTML = `${clock()} IST · ${LIGHTS[lighting.current].label} <span aria-hidden="true">▾</span>`; };
   lightMenu.innerHTML = (Object.keys(LIGHTS) as LightName[]).map((k) => `<button data-l="${k}" role="menuitemradio">${LIGHTS[k].label}</button>`).join('');
   const setLight = (k: LightName) => {
-    lighting.set(k); home.setLight(k); paintLightBtn();
+    lighting.set(k); home.setLight(k); map.setLight(k); paintLightBtn();
     lightMenu.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.l === k)));
     stage.invalidate();
   };
@@ -262,6 +268,15 @@ async function main() {
   });
   setLight(lighting.current);
   setInterval(paintLightBtn, 30000);
+
+  // a small paper label that follows the pointer over a place
+  const tip = $('tip');
+  const showTip = (inf: { title: string; sub: string }, e: PointerEvent) => {
+    tip.innerHTML = `<b></b><span></span>`;
+    (tip.firstChild as HTMLElement).textContent = inf.title; (tip.lastChild as HTMLElement).textContent = inf.sub;
+    tip.style.left = `${Math.min(innerWidth - 240, e.clientX + 14)}px`; tip.style.top = `${e.clientY + 14}px`; tip.hidden = false;
+  };
+  const hideTip = () => { tip.hidden = true; };
 
   // ---------- pointer: open the book, turn pages, touch the pop-ups ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -284,16 +299,17 @@ async function main() {
   canvas.addEventListener('pointerup', (e) => {
     if (!rig.wasClick) return;
     const h = pick(e);
-    if (!h) { if (focused) { focused = false; rig.set(shots.open); } return; }
+    if (!h) { if (focused) { focused = false; rig.set(shotFor(book.spread)); } return; }
     const layer = layerOf(h.object);
-    if (focused && !layer?.onClick) { focused = false; rig.set(shots.open); return; }
+    if (focused && !layer?.onClick) { focused = false; rig.set(shotFor(book.spread)); return; }
     if (layer && book.spread > 0) {
       const sc = scenes.find((x) => x.layers.includes(layer));
       sc?.poke(layer);
       if (layer.onClick) { layer.onClick(); stage.invalidate(); return; }
+      if (layer.info?.spread !== undefined) { hideTip(); go(layer.info.spread); return; }
       return;
     }
-    if (focused) { focused = false; rig.set(shots.open); return; }
+    if (focused) { focused = false; rig.set(shotFor(book.spread)); return; }
     if (book.spread === 0) { go(1); return; }
     // on a spread with a scene, the pages are the stage: clicks are for the scene, not for turning
     if (scenes.some((x) => x.spread === book.spread)) return;
@@ -303,7 +319,8 @@ async function main() {
   canvas.addEventListener('pointermove', (e) => {
     const h = pick(e);
     const layer = h ? layerOf(h.object) : null;
-    canvas.style.cursor = layer?.onClick ? 'pointer' : h ? (book.spread === 0 ? 'pointer' : 'pointer') : 'grab';
+    canvas.style.cursor = layer?.onClick || layer?.info ? 'pointer' : h && book.spread === 0 ? 'pointer' : 'grab';
+    if (layer?.info) showTip(layer.info, e); else hideTip();
     if (layer && layer !== over && !reduce.matches) {
       const sc = scenes.find((x) => x.layers.includes(layer));
       sc?.poke(layer);
@@ -319,6 +336,7 @@ async function main() {
     for (const sc of scenes) if (sc.update(dt)) moving = true;
     const typing = !reduce.matches && book.spread === 1 && home.scene.open > 0.98;
     if (home.tick(dt, typing)) moving = true;
+    if (map.tick(dt)) moving = true;
     const o = book.openness;
     aim.set(lerp(W / 2, 0, o), 0, 0);
     if (lighting.update(dt, aim)) moving = true;
